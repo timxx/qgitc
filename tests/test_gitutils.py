@@ -113,6 +113,14 @@ class TestGitUtils(TestBase):
             content = f.read()
         self.assertEqual(content, "original")
 
+    def testCommitSummaryTimestamp(self):
+        """commitSummary exposes the author timestamp for ordering"""
+        summary = Git.commitSummary("HEAD", includeFullMessage=True)
+        self.assertIsNotNone(summary)
+        self.assertIsInstance(summary["timestamp"], int)
+        self.assertGreater(summary["timestamp"], 0)
+        self.assertIsInstance(summary["body"], str)
+
     def testChangeCommitAuthorHead(self):
         """Test changing the author of the HEAD commit"""
         # Get the HEAD commit SHA

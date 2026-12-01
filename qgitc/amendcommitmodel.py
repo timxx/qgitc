@@ -16,6 +16,8 @@ class AmendCommitInfo:
     date: str
     willAmend: bool = True  # Whether this commit will be amended
     body: Optional[str] = None
+    email: Optional[str] = None
+    timestamp: int = 0  # Author timestamp in seconds since the epoch
 
 
 class AmendCommitListModel(QAbstractListModel):

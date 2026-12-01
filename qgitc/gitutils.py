@@ -322,7 +322,7 @@ class Git():
 
     @staticmethod
     def commitSummary(sha1, repoDir=None, includeFullMessage=False):
-        fmt = "%h%x01%s%x01%ad%x01%an%x01%ae"
+        fmt = "%h%x01%s%x01%ad%x01%an%x01%ae%x01%at"
         if includeFullMessage:
             fmt += "%x01%B"
         args = ["show", "-s",
@@ -339,9 +339,10 @@ class Git():
                    "subject": parts[1],
                    "date": parts[2],
                    "author": parts[3],
-                   "email": parts[4]}
+                   "email": parts[4],
+                   "timestamp": int(parts[5] or 0)}
         if includeFullMessage:
-            summary["body"] = parts[5].rstrip()
+            summary["body"] = parts[6].rstrip()
 
         return summary
 

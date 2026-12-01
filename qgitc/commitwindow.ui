@@ -509,6 +509,19 @@
                 </widget>
                </item>
                <item>
+                <widget class="QCheckBox" name="cbOnlyMyCommits">
+                 <property name="toolTip">
+                  <string>Only amend commits authored by you</string>
+                 </property>
+                 <property name="text">
+                  <string>&amp;Only my commits</string>
+                 </property>
+                 <property name="checked">
+                  <bool>true</bool>
+                 </property>
+                </widget>
+               </item>
+               <item>
                 <spacer name="horizontalSpacer">
                  <property name="orientation">
                   <enum>Qt::Orientation::Horizontal</enum>
@@ -713,6 +726,7 @@
   <tabstop>teMessage</tabstop>
   <tabstop>btnCommit</tabstop>
   <tabstop>cbAmend</tabstop>
+  <tabstop>cbOnlyMyCommits</tabstop>
   <tabstop>lvFiles</tabstop>
   <tabstop>tbUnstageAll</tabstop>
   <tabstop>tbUnstage</tabstop>

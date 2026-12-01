@@ -292,6 +292,7 @@ class CommitWindow(StateWindow):
         self._amendDetectExecutor = SubmoduleExecutor(self)
         self._amendDetectExecutor.finished.connect(self._onAmendDetectFinished)
         self._amendDetectionResults: List[AmendCommitInfo] = []
+        self._amendDetectOnlyMine = False
 
         # no UI tasks
         self._submoduleExecutor = SubmoduleExecutor(self)
@@ -336,6 +337,9 @@ class CommitWindow(StateWindow):
 
         self.ui.cbAmend.toggled.connect(
             self._onAmendToggled)
+        self.ui.cbOnlyMyCommits.setEnabled(self.ui.cbAmend.isChecked())
+        self.ui.cbOnlyMyCommits.toggled.connect(
+            self._onOnlyMyCommitsToggled)
 
         if not ApplicationBase.instance().style().styleHint(QStyle.SH_ItemView_ActivateItemOnSingleClick):
             self.ui.lvFiles.activated.connect(
@@ -683,6 +687,9 @@ class CommitWindow(StateWindow):
                     self._ntpElapsed.elapsed())
                 date = ntpDateTime.toString(Qt.ISODate)
 
+        onlyMine = self.ui.cbOnlyMyCommits.isChecked()
+        hasStagedFiles = self._stagedModel.rowCount() > 0
+
         submodules = {}
         for row in range(self._stagedModel.rowCount()):
             index = self._stagedModel.index(row, 0)
@@ -691,14 +698,19 @@ class CommitWindow(StateWindow):
             submodules.setdefault(repoDir, (message, amend, actions, date))
 
         # If amending and no staged files, use selected amend commits
-        if amend and self._stagedModel.rowCount() == 0:
-            amendCommits = self._amendCommitsModel.getAmendCommits()
-            for commitInfo in amendCommits:
+        if amend and not hasStagedFiles:
+            for commitInfo in self._amendCommitsModel.getAmendCommits():
                 submodules[commitInfo.repoDir] = (
                     message, amend, actions, date)
 
         # Fallback: amend to main repo if nothing else
         if amend and not submodules:
+            if onlyMine and not hasStagedFiles:
+                QMessageBox.information(
+                    self,
+                    self.tr("Nothing to amend"),
+                    self.tr("No commits authored by you were found to amend."))
+                return
             submodules[None] = (message, amend, actions, date)
 
         self.ui.progressBar.setRange(
@@ -762,6 +774,10 @@ class CommitWindow(StateWindow):
         hasStagedFiles = self._stagedModel.rowCount() > 0
         enabled = hasStagedFiles or self.ui.cbAmend.isChecked()
         self.ui.btnCommit.setEnabled(enabled)
+
+        # The author filter only applies when no staged files define the
+        # commit targets.
+        self.ui.cbOnlyMyCommits.setVisible(not hasStagedFiles)
 
         # do not enable generate button if it is running
         if not self.ui.btnCancelGen.isVisible():
@@ -924,17 +940,15 @@ class CommitWindow(StateWindow):
         commits = self._amendDetectionResults
         mainCommit = None
         if commits:
-            for commit in commits:
-                if not commit.repoDir or commit.repoDir == ".":
-                    mainCommit = commit
-                    break
-            if not mainCommit:
-                mainCommit = commits[0]
+            mainCommit = self._selectAmendAnchor(commits)
 
             ApplicationBase.instance().postEvent(
                 self, TemplateReadyEvent(mainCommit.body, True))
 
         hasStagedFiles = self._stagedModel.rowCount() > 0
+
+        # The commit message is shared by all amended repositories, so keep
+        # only the commits belonging to the selected change.
         if not hasStagedFiles and commits:
             commits = [c for c in commits if c.subject == mainCommit.subject]
 
@@ -945,6 +959,22 @@ class CommitWindow(StateWindow):
         self._amendCommitsModel.setAllowUncheck(allowUncheck)
         self._amendCommitsModel.setCommits(commits)
         self._updateAmendHintText(len(commits), allowUncheck)
+
+    def _selectAmendAnchor(self, commits: List[AmendCommitInfo]) -> AmendCommitInfo:
+        if self._amendDetectOnlyMine:
+            # Amend the newest change; on a tie prefer the main repository.
+            return max(commits,
+                       key=lambda c: (c.timestamp, self._isMainRepoDir(c.repoDir)))
+
+        for commit in commits:
+            if self._isMainRepoDir(commit.repoDir):
+                return commit
+
+        return commits[0]
+
+    @staticmethod
+    def _isMainRepoDir(repoDir: str):
+        return not repoDir or repoDir == "."
 
     def _updateAmendHintText(self, commitCount: int, allowUncheck: bool):
         baseText = self.tr("Amending commits")
@@ -963,6 +993,8 @@ class CommitWindow(StateWindow):
         self.ui.tbStageAll.setEnabled(not blocked)
         self.ui.tbRefresh.setEnabled(not blocked)
         self.ui.cbAmend.setEnabled(not blocked)
+        self.ui.cbOnlyMyCommits.setEnabled(
+            not blocked and self.ui.cbAmend.isChecked())
 
     def event(self, evt: QEvent):
         if evt.type() == GitErrorEvent.Type:
@@ -2207,6 +2239,7 @@ class CommitWindow(StateWindow):
     def _onAmendToggled(self, checked: bool):
         self._updateCommitButtonState()
         self._updateAmendCommitsIfNeeded()
+        self.ui.cbOnlyMyCommits.setEnabled(checked)
 
         # Show/hide the amend commits list
         self.ui.lvAmendCommits.setVisible(checked)
@@ -2221,8 +2254,13 @@ class CommitWindow(StateWindow):
         # Detect commits to amend
         self._updateAmendCommitsIfNeeded()
         ApplicationBase.instance().trackFeatureUsage("commit.amend", {
-            "hasStagedFiles": self._stagedModel.rowCount() > 0
+            "hasStagedFiles": self._stagedModel.rowCount() > 0,
+            "onlyMyCommits": (self.ui.cbOnlyMyCommits.isChecked()
+                              and self._stagedModel.rowCount() == 0)
         })
+
+    def _onOnlyMyCommitsToggled(self, checked: bool):
+        self._updateAmendCommitsIfNeeded()
 
     def _detectAmendCommits(self):
         """Detect which commits will be amended based on staged files or HEAD"""
@@ -2244,17 +2282,64 @@ class CommitWindow(StateWindow):
             app = ApplicationBase.instance()
             repoDirs = app.submodules
 
-        self._amendDetectExecutor.submit(repoDirs, self._doDetectAmendCommits)
+        # The submodule list can still be empty while it is being discovered;
+        # detection always covers the main repository.
+        if not repoDirs:
+            repoDirs = [None]
+
+        # With staged files the commit targets are the staged repositories, so
+        # the author filter does not apply.
+        onlyMine = self.ui.cbOnlyMyCommits.isChecked() and not submoduleFiles
+        self._amendDetectOnlyMine = onlyMine
+
+        userName = None
+        userEmail = None
+        if onlyMine:
+            repoInfo = self._repoInfo
+            if repoInfo:
+                userName = repoInfo.userName
+                userEmail = repoInfo.userEmail
+            if not userName and not userEmail:
+                userName = Git.userName()
+                userEmail = Git.userEmail()
+
+        userData = (onlyMine, userName, userEmail)
+        submodules = {repoDir: userData for repoDir in repoDirs}
+        self._amendDetectExecutor.submit(submodules, self._doDetectAmendCommits)
 
     def _doDetectAmendCommits(self, submodule: str, userData: any, cancelEvent: CancelEvent):
         if cancelEvent.isSet():
             return
 
+        onlyMine, userName, userEmail = userData or (False, None, None)
+
         fullPath = fullRepoDir(submodule)
         commitInfo = self._getCommitInfo("HEAD", fullPath, submodule)
-        if commitInfo and not cancelEvent.isSet():
-            ApplicationBase.instance().postEvent(
-                self, AmendCommitDetectedEvent(commitInfo))
+        if not commitInfo or cancelEvent.isSet():
+            return
+
+        if onlyMine and not self._isMineCommit(commitInfo, userName, userEmail):
+            return
+
+        ApplicationBase.instance().postEvent(
+            self, AmendCommitDetectedEvent(commitInfo))
+
+    def _isMineCommit(self, commitInfo: AmendCommitInfo, userName: str, userEmail: str):
+        """Check whether the commit was authored by the current user"""
+        # Without a configured identity there is nothing to compare against,
+        # so do not hide the commit.
+        if not userName and not userEmail:
+            return True
+
+        if userEmail and commitInfo.email:
+            if userEmail.lower() == commitInfo.email.lower():
+                return True
+
+        if userName and commitInfo.author:
+            if userName.lower() == commitInfo.author.lower():
+                return True
+
+        return False
 
     def _normalizeRepoDirDisplay(self, repoDir: str):
         if not repoDir or repoDir == ".":
@@ -2273,6 +2358,8 @@ class CommitWindow(StateWindow):
             subject=summary["subject"],
             body=summary["body"],
             author=summary["author"],
+            email=summary.get("email"),
+            timestamp=summary.get("timestamp", 0),
             date=summary["date"],
             willAmend=True
         )
