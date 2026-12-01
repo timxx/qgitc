@@ -41,8 +41,8 @@ class TestPreferences(TestBase):
         QTest.mouseClick(self.preferences.ui.buttonBox.button(
             QDialogButtonBox.Ok), Qt.LeftButton)
     def testSortDiffByFileDefaultsOff(self):
-        """The new checkbox exists on the General/Diff view page and
-        defaults to unchecked; saving the dialog persists its state."""
+        """The checkbox on the General tab defaults to unchecked and
+        saving the dialog persists its state."""
         self.assertFalse(self.app.settings().sortDiffByFile())
 
         # General tab is lazily initialized on first visit

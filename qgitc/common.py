@@ -490,6 +490,39 @@ def _findInlineSpan(text: str, currentPos: int, c: str):
     return next + length, (start, next - start + length)
 
 
+_crlfWarningRe = re.compile(
+    # LF will be replaced by CRLF, and the reverse
+    r"^warning: in the working copy of .*, "
+    r"(?:LF will be replaced by CRLF|CRLF will be replaced by LF) "
+    r"the next time Git touches it\s*$")
+
+
+def shouldShowGitError(data: bytes) -> bool:
+    """Decide whether git's stderr has to be shown in a modal dialog.
+
+    Git warns about line-ending conversions for every file `core.autocrlf`
+    will rewrite. Those warnings are harmless noise, so they are dropped
+    when the user turned them off in Preferences. Any other message, even
+    when it is mixed with warnings, is still reported.
+    """
+    if not data:
+        return False
+
+    # Imported here rather than at module level: it keeps plain helpers such
+    # as `dataDirPath` importable without pulling in `Settings` and its
+    # action/model packages.
+    from qgitc.applicationbase import ApplicationBase
+
+    app = ApplicationBase.instance()
+    if app is None or app.settings().showCrlfWarning():
+        return True
+
+    for line in data.decode("utf-8", "replace").splitlines():
+        if line.strip() and not _crlfWarningRe.match(line):
+            return True
+    return False
+
+
 def findInlineSpans(text: str):
     i = 0
     while i < len(text):

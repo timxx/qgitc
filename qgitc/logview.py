@@ -1648,9 +1648,9 @@ class LogView(QAbstractScrollArea, CommitSource):
         self.endFetch.emit()
         self.viewport().update()
 
-        if exitCode != 0 and self.fetcher.errorData:
+        if exitCode != 0 and shouldShowGitError(self.fetcher.errorData):
             QMessageBox.critical(self, self.window().windowTitle(),
-                                 self.fetcher.errorData.decode("utf-8"))
+                                 self.fetcher.errorData.decode("utf-8", "replace"))
 
     def __refreshCompositeSelection(self):
         """Reload the diff once if the selected row gained sub-repo commits."""

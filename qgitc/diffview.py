@@ -748,9 +748,9 @@ class DiffView(QWidget):
         self.viewer.endReading()
         self.endFetch.emit()
 
-        if exitCode != 0 and self.fetcher.errorData:
+        if exitCode != 0 and shouldShowGitError(self.fetcher.errorData):
             QMessageBox.critical(self, self.window().windowTitle(),
-                                 self.fetcher.errorData.decode("utf-8"))
+                                 self.fetcher.errorData.decode("utf-8", "replace"))
 
     def _addUntrackedEntries(self, commit: Commit):
         # Collect untracked files from the top-level commit and all sub-commits.

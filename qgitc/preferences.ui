@@ -194,6 +194,13 @@
             </item>
            </layout>
           </item>
+          <item>
+           <widget class="QCheckBox" name="cbShowCrlfWarning">
+            <property name="text">
+             <string>Warn about file line endings conversion</string>
+            </property>
+           </widget>
+          </item>
          </layout>
         </widget>
        </item>

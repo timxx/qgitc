@@ -369,6 +369,7 @@ class Preferences(QDialog):
         if not git and GitProcess.GIT_BIN:
             git = GitProcess.GIT_BIN
         self.ui.leGitPath.setText(git)
+        self.ui.cbShowCrlfWarning.setChecked(self.settings.showCrlfWarning())
 
         self.ui.cbShowWhitespace.setChecked(self.settings.showWhitespace())
         self.ui.sbTabSize.setValue(self.settings.tabSize())
@@ -412,6 +413,9 @@ class Preferences(QDialog):
 
         value = self.ui.leGitPath.text()
         self.settings.setGitBinPath(value)
+
+        value = self.ui.cbShowCrlfWarning.isChecked()
+        self.settings.setShowCrlfWarning(value)
 
         value = self.ui.cbShowWhitespace.isChecked()
         self.settings.setShowWhitespace(value)
