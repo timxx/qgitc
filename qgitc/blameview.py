@@ -24,7 +24,7 @@ from qgitc.blameline import BlameLine
 from qgitc.blamesourceviewer import BlameSourceViewer
 from qgitc.coloredicontoolbutton import ColoredIconToolButton
 from qgitc.commitdetailpanel import CommitDetailPanel
-from qgitc.common import dataDirPath
+from qgitc.common import dataDirPath, shouldShowGitError
 from qgitc.events import OpenLinkEvent
 from qgitc.gitutils import Git
 from qgitc.logview import LogView
@@ -404,9 +404,9 @@ class BlameView(QWidget):
         elif self._rev:
             self._viewer.panel.setActiveRevBySha1(self._rev)
         self._viewer.endReading()
-        if not self._viewer.hasTextLines() and self._fetcher.errorData:
+        if not self._viewer.hasTextLines() and shouldShowGitError(self._fetcher.errorData):
             QMessageBox.critical(self, self.window().windowTitle(),
-                                 self._fetcher.errorData.decode("utf-8"))
+                                 self._fetcher.errorData.decode("utf-8", "replace"))
 
     def _findFileBySHA1(self, sha1):
         file = self._viewer.panel.getFileBySHA1(sha1)

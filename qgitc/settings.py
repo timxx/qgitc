@@ -530,6 +530,12 @@ class Settings(QSettings):
     def setSortDiffByFile(self, sort):
         self.setValue("sortDiffByFile", sort)
 
+    def showCrlfWarning(self):
+        return self.value("showCrlfWarning", True, type=bool)
+
+    def setShowCrlfWarning(self, show):
+        self.setValue("showCrlfWarning", show)
+
     def colorSchemaMode(self):
         return self.value("colorSchemaMode", 0, type=int)
 
