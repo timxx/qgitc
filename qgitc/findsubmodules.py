@@ -2,11 +2,11 @@
 
 import os
 
-from PySide6.QtCore import QProcess, QThread
-from shiboken6 import Shiboken
+from PySide6.QtCore import QThread
 
 from qgitc.common import logger
 from qgitc.gitutils import Git, GitProcess
+from qgitc.subprocessrunner import StreamingProcess
 
 
 class FindSubmoduleThread(QThread):
@@ -17,13 +17,12 @@ class FindSubmoduleThread(QThread):
 
         self.setRepoDir(repoDir)
         self._submodules = []
-        # Qt objects created in run() are retained here instead of being
-        # dropped inside the worker thread: destroying a QObject there takes a
-        # Qt lock and then needs the Python GIL (Shiboken::GilState), while the
-        # GUI thread holds the GIL and waits for that very lock — the whole
-        # process freezes until the GIL is released, which never happens.
-        # releaseProcessors() drops them from the GUI thread once the thread
-        # has finished.
+        # The git child process is Qt-free (see qgitc.subprocessrunner) so
+        # nothing in this worker thread creates, starts or destroys a Qt
+        # object: QProcess::start() holds the Python GIL while PySide does not
+        # release it, and ~QObject needs the GIL while holding a Qt lock, which
+        # deadlocks against the GUI thread. Keep the runner on the instance so
+        # run() does not rely on garbage collection inside this thread.
         self._process = None
 
     def setRepoDir(self, repoDir):
@@ -71,53 +70,56 @@ class FindSubmoduleThread(QThread):
             filteredSubdirs.append(subdir)
         return filteredSubdirs
 
+    def _runGitSubmodule(self):
+        """Run ``git submodule foreach`` and return (exitCode, stdout)."""
+        gitBin = GitProcess.GIT_BIN
+        if not gitBin:
+            return None, b""
+
+        process = StreamingProcess(
+            [gitBin, "submodule", "foreach", "--quiet", "echo $name"],
+            cwd=self._repoDir)
+        self._process = process
+
+        data = b""
+        exitCode = None
+        try:
+            process.start()
+        except OSError as e:
+            # A failed start simply falls back to the file walk below (e.g.
+            # broken git binary), so it must not block the thread.
+            logger.warning("Failed to start git submodule: %s", e)
+            return None, b""
+
+        try:
+            while True:
+                stdout, _stderr, done = process.pump(0.05)
+                data += stdout
+                if done:
+                    exitCode = process.poll()
+                    break
+                if self.isInterruptionRequested():
+                    break
+        finally:
+            process.close()
+
+        return exitCode, data
+
     def run(self):
         self._submodules.clear()
         if self.isInterruptionRequested():
             return
 
         # try git submodule first
-        process = QProcess()
-        # Retain the process on the instance: run() must not destroy any Qt
-        # object in this worker thread (see __init__).
-        self._process = process
-        process.setWorkingDirectory(self._repoDir)
-        args = ["submodule", "foreach", "--quiet", "echo $name"]
-        process.start(GitProcess.GIT_BIN, args)
-        # Wait on the process state instead of a nested QEventLoop with
-        # finished/errorOccurred connections: both the loop and the
-        # connections live in this thread, and tearing them down deadlocks
-        # against the GUI thread. waitForFinished() needs no event loop, and a
-        # failed start simply never reaches Running, so the file walk below
-        # still discovers the submodules (e.g. broken git binary).
-        if process.state() == QProcess.ProcessState.Starting:
-            process.waitForStarted(1000)
-        while process.state() == QProcess.ProcessState.Running:
-            if process.waitForFinished(50):
-                break
-            if self.isInterruptionRequested():
-                break
-
-        if not Shiboken.isValid(process):
-            # The interpreter is tearing down and already destroyed the
-            # underlying C++ object; bail out without touching it.
-            return
+        exitCode, data = self._runGitSubmodule()
 
         if self.isInterruptionRequested():
-            if process.state() == QProcess.ProcessState.Running:
-                process.close()
-                process.waitForFinished(50)
-                if process.state() == QProcess.ProcessState.Running:
-                    process.kill()
-                    logger.warning("Kill find submodule process")
             return
 
-        if process.exitCode() == 0:
-            data = process.readAll().data()
-            if data:
-                self._submodules = data.decode("utf-8").rstrip().split('\n')
-                self._submodules.insert(0, ".")
-                return
+        if exitCode == 0 and data:
+            self._submodules = data.decode("utf-8").rstrip().split('\n')
+            self._submodules.insert(0, ".")
+            return
 
         submodules = []
         # some projects may not use submodule or subtree
@@ -145,15 +147,14 @@ class FindSubmoduleThread(QThread):
         self._submodules = submodules
 
     def requestInterruption(self):
-        # run()'s wait polls isInterruptionRequested() every 50ms, so no
+        # run()'s pump polls isInterruptionRequested() every 50ms, so no
         # cross-thread Qt call is needed to wake it up.
         super().requestInterruption()
 
     def releaseProcessors(self):
-        """Drop the Qt objects created by run().
+        """Drop the runner created by run().
 
-        Must run in the GUI thread and only after this thread has finished;
-        that keeps their destruction out of the worker thread, where it would
-        deadlock against the GUI thread (see __init__).
+        The object is Qt-free, so this is only bookkeeping; it stays for the
+        callers that release the thread's resources from the GUI thread.
         """
         self._process = None

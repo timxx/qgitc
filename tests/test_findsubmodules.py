@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
+from qgitc import findsubmodules
 from qgitc.findsubmodules import FindSubmoduleThread
 from qgitc.gitutils import GitProcess
+from qgitc.subprocessrunner import StreamingProcess
 from tests.base import TestBase
 
 
@@ -12,10 +14,9 @@ class TestFindSubmoduleThread(TestBase):
     def testStartFailureFallsBackToFileWalk(self):
         """A failed process start must not hang the thread forever.
 
-        QProcess emits errorOccurred (never finished) when the program
-        cannot be started; without quitting the wait on it, the thread
-        blocks until interrupted and submodules are never discovered
-        (e.g. broken git binary).
+        Without a running child the thread used to block until interrupted and
+        submodules were never discovered (e.g. broken git binary); a failed
+        start must fall back to the file walk instead.
         """
         oldBin = GitProcess.GIT_BIN
         GitProcess.GIT_BIN = "definitely-not-a-git-binary.exe"
@@ -29,15 +30,14 @@ class TestFindSubmoduleThread(TestBase):
         self.assertFalse(thread.isRunning())
         self.assertIn("subRepo", thread.submodules)
 
-    def testQtObjectsSurviveUntilReleasedFromGuiThread(self):
-        """run() must not drop the Qt objects it created.
+    def testRunnerIsQtFree(self):
+        """run() must not start a QProcess in the worker thread.
 
-        Destroying a QObject in the worker thread takes a Qt lock and then
-        needs the Python GIL (Shiboken::GilState), while the GUI thread holds
-        the GIL and waits for that same lock: the process freezes forever and
-        even the test watchdog cannot fire. The process is therefore retained
-        on the thread and only dropped by releaseProcessors(), which the GUI
-        thread calls after the thread has finished.
+        ``QProcess::start()`` holds the Python GIL on PySide6 while it waits
+        for a Qt connection lock, and destroying a QObject in this thread needs
+        the GIL while holding that same lock, so the two sides deadlock against
+        the GUI thread (see 451e73a9/50b04e8d). run() therefore drives a plain
+        subprocess runner and only keeps it as bookkeeping.
         """
         thread = FindSubmoduleThread(self.gitDir.name)
         thread.start()
@@ -45,7 +45,11 @@ class TestFindSubmoduleThread(TestBase):
 
         self.assertFalse(thread.isRunning())
         self.assertIsNotNone(thread._process)
+        self.assertIsInstance(thread._process, StreamingProcess)
         self.assertTrue(thread.submodules)
 
         thread.releaseProcessors()
         self.assertIsNone(thread._process)
+
+    def testWorkerImportsNoQProcess(self):
+        self.assertFalse(hasattr(findsubmodules, "QProcess"))
