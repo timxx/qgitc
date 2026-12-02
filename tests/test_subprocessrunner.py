@@ -200,6 +200,61 @@ class TestStreamingProcess(unittest.TestCase):
         self.assertEqual(out, b"HELLO\n")
         self.assertEqual(proc.returncode, 0)
 
+    def testReadsStdinFromAFile(self):
+        code = (
+            "import sys\n"
+            "data = sys.stdin.buffer.read()\n"
+            "sys.stdout.buffer.write(data.upper())\n"
+        )
+        with tempfile.NamedTemporaryFile("wb", suffix=".txt", delete=False) as f:
+            f.write(b"from a file\n")
+            path = f.name
+        self.addCleanup(os.unlink, path)
+
+        proc = StreamingProcess(python(code), stdin=path)
+        proc.start()
+        self.addCleanup(proc.close)
+
+        out = b""
+        while True:
+            chunk, _err, done = proc.pump(0.05)
+            out += chunk
+            if done:
+                break
+
+        self.assertEqual(out, b"FROM A FILE\n")
+        self.assertEqual(proc.returncode, 0)
+
+    def testWriteDoesNotWaitForTheChild(self):
+        """A child that reads lazily must not block the writer (git --stdin)."""
+        code = (
+            "import sys, time\n"
+            "time.sleep(1.0)\n"
+            "data = sys.stdin.buffer.read()\n"
+            "sys.stdout.buffer.write(b'%d' % len(data))\n"
+            "sys.stdout.flush()\n"
+        )
+        proc = StreamingProcess(python(code), stdin=True)
+        proc.start()
+        self.addCleanup(proc.close)
+
+        payload = b"x" * (4 * 1024 * 1024)
+        start = time.monotonic()
+        proc.write(payload)
+        proc.closeStdin()
+        elapsed = time.monotonic() - start
+        self.assertLess(elapsed, 0.5, "write() waited for the child")
+
+        out = b""
+        while True:
+            chunk, _err, done = proc.pump(0.05)
+            out += chunk
+            if done:
+                break
+
+        self.assertEqual(out, str(len(payload)).encode())
+        self.assertEqual(proc.returncode, 0)
+
     def testWriteAfterStdinClosedIsIgnored(self):
         proc = StreamingProcess(
             python("import sys; sys.stdin.read()"), stdin=True)

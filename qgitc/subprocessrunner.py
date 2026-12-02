@@ -123,11 +123,14 @@ class StreamingProcess:
         self._cwd = cwd
         self._env = env
         # ``stdin`` is either False (no input), True (a pipe the owner writes
-        # to) or a path whose contents become the child's stdin.  A file never
-        # applies back pressure, so a child that reads its input lazily cannot
-        # block the caller while it is busy.
+        # to) or a path whose contents become the child's stdin.  Writes to a
+        # pipe are handed to a writer thread: a child that reads its input
+        # lazily would otherwise block the caller for as long as it works.
         self._stdinWanted = stdin is True
         self._stdinPath = stdin if isinstance(stdin, str) else None
+        self._stdinQueue = queue.Queue()
+        self._stdinClosed = False
+        self._stdinThread = None
         self._proc = None
         self._job = None
         self._selector = None
@@ -202,6 +205,10 @@ class StreamingProcess:
         finally:
             if inputFile is not None:
                 inputFile.close()
+        if self._stdinWanted:
+            self._stdinThread = threading.Thread(
+                target=self._writeLoop, name="stdin-writer", daemon=True)
+            self._stdinThread.start()
         if os.name == "nt":
             self._job = _createKillJob(int(self._proc._handle))
             self._startReaders()
@@ -255,28 +262,34 @@ class StreamingProcess:
                 return None
 
     def write(self, data: bytes):
-        """Write bytes to the child's stdin (needs ``stdin=True``).
+        """Queue bytes for the child's stdin (needs ``stdin=True``).
 
-        A child that stopped reading makes the write fail with
-        ``BrokenPipeError``; the input side is then closed and the call is
-        ignored instead of raising into the pump loop.
+        The bytes are handed to a writer thread, so this never waits for the
+        child to consume them: a child that reads its input lazily (``git
+        diff-tree --stdin`` reads one commit per line) would otherwise block
+        the caller for as long as it works.
         """
         if self._proc is None:
             raise RuntimeError("process is not started")
-
-        stream = self._proc.stdin
-        if stream is None:
+        if not self._stdinWanted:
             raise RuntimeError("process has no stdin")
+        if self._stdinClosed:
+            raise RuntimeError("stdin is closed")
 
-        try:
-            stream.write(data)
-            stream.flush()
-        except (BrokenPipeError, OSError, ValueError):
-            self.closeStdin()
+        self._stdinQueue.put(bytes(data))
 
     def closeStdin(self):
-        """Close the child's stdin, signalling end of input. Idempotent."""
-        if self._proc is None:
+        """Close the child's stdin, signalling end of input. Idempotent.
+
+        Queued writes are still delivered; the writer thread closes the pipe
+        once it reaches the end of the queue.
+        """
+        if self._proc is None or self._stdinClosed:
+            return
+
+        self._stdinClosed = True
+        if self._stdinWanted:
+            self._stdinQueue.put(None)
             return
 
         stream = self._proc.stdin
@@ -286,6 +299,29 @@ class StreamingProcess:
                 stream.close()
             except (OSError, ValueError):
                 pass
+
+    def _writeLoop(self):
+        """Deliver queued writes from a thread of its own (see ``write``)."""
+        proc = self._proc
+        stream = proc.stdin
+        try:
+            while True:
+                data = self._stdinQueue.get()
+                if data is None:
+                    break
+                try:
+                    stream.write(data)
+                    stream.flush()
+                except (BrokenPipeError, OSError, ValueError):
+                    # The child stopped reading; dropping the rest is fine, it
+                    # is gone or about to be.
+                    break
+        finally:
+            try:
+                stream.close()
+            except (OSError, ValueError):
+                pass
+            proc.stdin = None
 
     def kill(self):
         """Kill the child process and everything it spawned."""
@@ -473,6 +509,10 @@ class StreamingProcess:
         for thread in self._readers:
             thread.join(0.5)
         self._readers = []
+
+        if self._stdinThread is not None:
+            self._stdinThread.join(0.2)
+            self._stdinThread = None
 
         self._eof.update(("stdout", "stderr"))
 
