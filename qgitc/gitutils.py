@@ -9,7 +9,9 @@ import time
 from collections import defaultdict
 from typing import Dict, List, Union
 
-from PySide6.QtCore import QCoreApplication, QProcess, QThread
+from PySide6.QtCore import QCoreApplication, QThread
+
+from qgitc.subprocessrunner import StreamingProcess
 
 logger = logging.getLogger(__name__)
 
@@ -58,57 +60,90 @@ class GitProcess():
 
 
 class QGitProcess():
+    """Run a git command that needs the event loop to stay alive.
+
+    The name is historical: the child is started through the Qt-free
+    :class:`StreamingProcess` runner, not through ``QProcess``.
+    ``QProcess::start()`` does not release the Python GIL in PySide6, so a
+    caller that blocks on Qt's connection mutex while starting a child can
+    deadlock against a thread that holds that mutex and waits for the GIL.
+    """
+
+    # How long a single pump may block; the GUI thread gets control back
+    # at least that often while a slow command runs.
+    _PUMP_INTERVAL_SECONDS = 0.05
 
     def __init__(self, repoDir, args, text=None):
         logger.debug(f"run {args} in {repoDir}")
 
         self._text = text
         self._cancelled = False
+        self._killed = False
+        self._startError = None
+        self._stdout = bytearray()
+        self._stderr = bytearray()
 
-        process = QProcess()
-        process.setWorkingDirectory(repoDir)
-        process.start(GitProcess.GIT_BIN, args)
+        env = os.environ.copy()
+        env["LANGUAGE"] = "en_US"
 
-        self._process = process
+        self._process = StreamingProcess(
+            [GitProcess.GIT_BIN] + list(args),
+            cwd=repoDir,
+            env=env,
+            # Keep stdin open. Commands such as `git blame --contents=-`
+            # wait for input and only exit when they are terminated.
+            stdin=True)
+        try:
+            self._process.start()
+        except OSError as e:
+            logger.warning("Failed to start git: %s", e)
+            self._startError = e
 
     @property
     def returncode(self):
-        return self._process.exitCode()
+        code = self._process.poll()
+        if code is None:
+            return -1
+        return code
 
     def isCrashed(self):
-        return self._process.exitStatus() == QProcess.CrashExit
+        if self._killed:
+            return True
+        code = self._process.poll()
+        # A negative code means the child died from a signal.
+        return code is not None and code < 0
 
     def communicate(self):
-        if self._process.state() == QProcess.NotRunning:
+        if self._startError is not None:
             return None, None
 
-        if self._process.state() == QProcess.Starting:
-            self._process.waitForStarted(1000)
+        app = QCoreApplication.instance()
+        onGuiThread = app is not None and \
+            app.thread() == QThread.currentThread()
 
-        if self._process.state() == QProcess.Running:
-            # Wait without connecting finished (avoid PySide crash)
-            if QCoreApplication.instance() is None or QCoreApplication.instance().thread() != QThread.currentThread():
-                self._process.waitForFinished()
-            else:
-                # Loop on the state, not on waitForFinished()'s return value:
-                # if the child exits while processEvents() runs, the state
-                # becomes NotRunning and waitForFinished() then returns False
-                # ("process is not running") forever, spinning the GUI thread.
-                while self._process.state() == QProcess.Running:
-                    if self._process.waitForFinished(50):
-                        break
-                    if self._cancelled:
-                        return None, None
-                    QCoreApplication.instance().processEvents()
+        while True:
+            if self._cancelled:
+                return None, None
 
-                if self._cancelled:
-                    return None, None
+            output, error, done = self._process.pump(
+                self._PUMP_INTERVAL_SECONDS)
+            self._stdout += output
+            self._stderr += error
 
-        output = self._process.readAllStandardOutput().data()
-        error = self._process.readAllStandardError().data()
+            if done:
+                break
+
+            # Keep the window responsive while a slow git command runs.
+            if onGuiThread:
+                app.processEvents()
+
+        self._process.close()
+
+        output = bytes(self._stdout)
+        error = bytes(self._stderr)
         if self._text:
-            output = output.decode("utf-8")
-            error = error.decode("utf-8")
+            output = output.decode("utf-8", errors="replace")
+            error = error.decode("utf-8", errors="replace")
         return output, error
 
     def terminate(self):
@@ -116,11 +151,10 @@ class QGitProcess():
             return
 
         self._cancelled = True
+        self._killed = True
 
-        self._process.close()
-        self._process.waitForFinished(50)
-        if self._process.state() == QProcess.Running:
-            self._process.kill()
+        self._process.kill()
+        self._process.close(terminateTimeout=0.0)
         logger.warning("Git process killed")
 
 
