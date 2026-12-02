@@ -176,6 +176,47 @@ class TestStreamingProcess(unittest.TestCase):
         proc.close()
         self.assertFalse(proc.running)
 
+    def testDeliversStdinAndEof(self):
+        code = (
+            "import sys\n"
+            "data = sys.stdin.buffer.read()\n"
+            "sys.stdout.buffer.write(data.upper())\n"
+            "sys.stdout.flush()\n"
+        )
+        proc = StreamingProcess(python(code), stdin=True)
+        proc.start()
+        self.addCleanup(proc.close)
+
+        proc.write(b"hello\n")
+        proc.closeStdin()
+
+        out = b""
+        while True:
+            chunk, _err, done = proc.pump(0.05)
+            out += chunk
+            if done:
+                break
+
+        self.assertEqual(out, b"HELLO\n")
+        self.assertEqual(proc.returncode, 0)
+
+    def testWriteAfterStdinClosedIsIgnored(self):
+        proc = StreamingProcess(
+            python("import sys; sys.stdin.read()"), stdin=True)
+        proc.start()
+        self.addCleanup(proc.close)
+
+        proc.closeStdin()
+        proc.closeStdin()
+
+        with self.assertRaises(RuntimeError):
+            proc.write(b"ignored")
+
+    def testWriteWithoutStdinIsRejected(self):
+        proc = self.start(python("import time; time.sleep(30)"))
+        with self.assertRaises(RuntimeError):
+            proc.write(b"data")
+
     def testDoesNotImportQt(self):
         code = (
             "import sys\n"

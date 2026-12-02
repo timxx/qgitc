@@ -41,10 +41,11 @@ class StreamingProcess:
     output visible while the command is still running.
     """
 
-    def __init__(self, args, cwd=None, env=None):
+    def __init__(self, args, cwd=None, env=None, stdin=False):
         self._args = [str(arg) for arg in args]
         self._cwd = cwd
         self._env = env
+        self._stdinWanted = stdin
         self._proc = None
         self._selector = None
         self._queue = None
@@ -92,7 +93,8 @@ class StreamingProcess:
         kwargs = {
             "cwd": self._cwd,
             "env": self._env,
-            "stdin": subprocess.DEVNULL,
+            "stdin": subprocess.PIPE if self._stdinWanted
+                     else subprocess.DEVNULL,
             "stdout": subprocess.PIPE,
             "stderr": subprocess.PIPE,
             "bufsize": 0,
@@ -153,6 +155,39 @@ class StreamingProcess:
             if deadline is not None and time.monotonic() >= deadline:
                 return None
 
+    def write(self, data: bytes):
+        """Write bytes to the child's stdin (needs ``stdin=True``).
+
+        A child that stopped reading makes the write fail with
+        ``BrokenPipeError``; the input side is then closed and the call is
+        ignored instead of raising into the pump loop.
+        """
+        if self._proc is None:
+            raise RuntimeError("process is not started")
+
+        stream = self._proc.stdin
+        if stream is None:
+            raise RuntimeError("process has no stdin")
+
+        try:
+            stream.write(data)
+            stream.flush()
+        except (BrokenPipeError, OSError, ValueError):
+            self.closeStdin()
+
+    def closeStdin(self):
+        """Close the child's stdin, signalling end of input. Idempotent."""
+        if self._proc is None:
+            return
+
+        stream = self._proc.stdin
+        self._proc.stdin = None
+        if stream is not None:
+            try:
+                stream.close()
+            except (OSError, ValueError):
+                pass
+
     def kill(self):
         """Kill the child process if it is still running."""
         if self._proc is not None and self._proc.poll() is None:
@@ -170,6 +205,8 @@ class StreamingProcess:
         proc = self._proc
         if proc is None:
             return
+
+        self.closeStdin()
 
         if proc.poll() is None:
             try:
