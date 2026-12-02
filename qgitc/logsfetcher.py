@@ -118,7 +118,7 @@ class LogsFetcher(QObject):
             # Defer _worker cleanup until thread.finished fires —
             # setting _worker=None here would release the Python
             # reference while the thread is still alive, letting GC
-            # destroy QProcess children (with QBasicTimer internals)
+            # destroy the worker's Qt objects (its fetchers own timers)
             # cross-thread.
             self._thread.quit()
             if report:
@@ -140,8 +140,8 @@ class LogsFetcher(QObject):
         if thread in self._threads:
             self._threads.remove(thread)
         # Clean up the worker now that its thread has fully stopped.
-        # This avoids releasing Python wrappers for QProcess children
-        # (with internal QBasicTimer) while the thread is still running.
+        # This avoids releasing Python wrappers for Qt objects owned by the
+        # worker while the thread is still running.
         worker = self._pendingWorkers.pop(thread, None)
         if worker:
             # Destroy the fetchers in the GUI thread. Destroying QObjects in

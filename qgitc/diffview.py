@@ -225,7 +225,7 @@ class DiffView(QWidget):
         # sub commit to fetch
         self._commitList: List[Commit] = []
         # Per-file split state persisting across incremental parse() chunks:
-        # QProcess delivers stdout in several readyRead chunks, so a single
+        # the fetcher delivers stdout in several chunks, so a single
         # file's diff commonly spans multiple __onDiffAvailable calls, and
         # continuation chunks carry no DiffType.File marker for the file they
         # belong to. Only used when sorting files by name is enabled.

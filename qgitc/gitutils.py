@@ -246,6 +246,9 @@ class Git():
 
     @staticmethod
     def run(args, text=None, repoDir=None, useQProcess=False):
+        # Both runners are Qt-free subprocesses now.  The flag only selects the
+        # one that keeps the UI responsive: QGitProcess processes events while
+        # it waits on git, which is what the windows in the GUI thread need.
         if useQProcess:
             return QGitProcess(repoDir or Git.REPO_DIR, args, text)
         return GitProcess(repoDir or Git.REPO_DIR, args, text)
