@@ -4,7 +4,7 @@ import bisect
 import os
 from typing import List
 
-from PySide6.QtCore import SIGNAL, QObject, QProcess, Signal
+from PySide6.QtCore import QObject, QTimer, Signal
 
 from qgitc.commitsource import CommitSource
 from qgitc.common import (
@@ -16,34 +16,42 @@ from qgitc.common import (
     FindField,
     FindParameter,
     filterSubmoduleByPath,
+    logger,
     toSubmodulePath,
 )
 from qgitc.gitutils import Git, GitProcess
+from qgitc.subprocessrunner import StreamingProcess
 
 
 class FindWorker(QObject):
 
     resultAvailable = Signal(list)
-    finished = Signal(int, QProcess.ExitStatus)
+    finished = Signal(int)
+
+    # The GUI thread drives git while the search runs. The output is a list of
+    # sha1s, so a short interval keeps the UI responsive without spinning.
+    PUMP_INTERVAL_MS = 20
 
     def __init__(self, submodule: str, parent=None):
         super().__init__(parent)
         self._submodule = submodule
-        self._process: QProcess = None
+        self._process: StreamingProcess = None
         self._result = []
         self._dataFragment = None
+        self._failedStart = False
+        self._timer = QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.setInterval(self.PUMP_INTERVAL_MS)
+        self._timer.timeout.connect(self._pump)
 
     def cancel(self):
-        if not self._process:
-            return
+        self._timer.stop()
+        self._failedStart = False
 
-        QObject.disconnect(self._process,
-                           SIGNAL("readyReadStandardOutput()"),
-                           self._onDataAvailable)
-        QObject.disconnect(self._process,
-                           SIGNAL("finished(int, QProcess::ExitStatus)"),
-                           self._onFinished)
-        self._process.kill()
+        process = self._process
+        self._process = None
+        if process is not None:
+            process.close()
 
     def find(self, sha1s: List[str], param: FindParameter, filterPath: List[str] = None):
         assert len(sha1s) > 0
@@ -74,24 +82,48 @@ class FindWorker(QObject):
         else:
             cwd = os.path.join(Git.REPO_DIR, self._submodule)
 
-        self._process = QProcess(self)
-        self._process.setWorkingDirectory(cwd)
-        self._process.readyReadStandardOutput.connect(self._onDataAvailable)
-        self._process.finished.connect(self._onFinished)
-
-        self._process.start(GitProcess.GIT_BIN, args)
+        # QProcess::start() holds the Python GIL on PySide6 while it waits for
+        # a Qt lock, so the GUI thread must not use it either (see
+        # qgitc.subprocessrunner): drive a plain child process instead.
+        self._failedStart = False
+        self._process = StreamingProcess(
+            [GitProcess.GIT_BIN] + args, cwd=cwd, stdin=True)
+        try:
+            self._process.start()
+        except OSError as e:
+            # A failed start must still finish the search, otherwise the finder
+            # stays in DiffFinder._finders forever.
+            logger.warning("Failed to start git diff-tree: %s", e)
+            self._process = None
+            self._failedStart = True
+            self._timer.start(0)
+            return
 
         data = "\n".join(sha1s).encode("utf-8")
         self._process.write(data + b"\n")
-        self._process.closeWriteChannel()
+        self._process.closeStdin()
+        self._timer.start(0)
 
-    def _onDataAvailable(self):
-        data = self._process.readAllStandardOutput()
-        self._parseData(data.data())
+    def _pump(self):
+        process = self._process
+        if process is None:
+            if self._failedStart:
+                self._failedStart = False
+                self.finished.emit(-1)
+            return
 
-    def _onFinished(self, exitCode, exitStatus):
-        self.finished.emit(exitCode, exitStatus)
+        stdout, _stderr, done = process.pump(0.0)
+        if stdout:
+            self._parseData(stdout)
+
+        if not done:
+            self._timer.start(self.PUMP_INTERVAL_MS)
+            return
+
+        code = process.poll()
         self._process = None
+        process.close()
+        self.finished.emit(code if code is not None else -1)
 
     def _parseData(self, data: bytes):
         if self._dataFragment:
@@ -217,13 +249,14 @@ class DiffFinder(QObject):
             bisect.insort(self._result, index)
         self.resultAvailable.emit()
 
-    def _onFindFinished(self, exitCode, exitStatus):
+    def _onFindFinished(self, exitCode):
         finder: FindWorker = self.sender()
-        self._finders.remove(finder)
+        if finder in self._finders:
+            self._finders.remove(finder)
         if self._finders:
             return
 
-        if exitCode != 0 and exitStatus != QProcess.NormalExit:
+        if exitCode != 0:
             self.findFinished.emit(FIND_CANCELED)
         elif not self._result:
             self.findFinished.emit(FIND_NOTFOUND)
