@@ -8,7 +8,10 @@ from PySide6.QtTest import QSignalSpy
 from qgitc.common import Commit
 from qgitc.gitutils import Git
 from qgitc.logsfetcherimpl import LogsFetcherImpl
-from qgitc.logsfetcherqprocessworker import LogsFetcherQProcessWorker
+from qgitc.logsfetcherqprocessworker import (
+    LocalChangesFetcher,
+    LogsFetcherQProcessWorker,
+)
 from tests.base import TestBase
 
 
@@ -202,6 +205,20 @@ class TestLogsFetcherQProcessWorker(TestBase):
         self.assertEqual(len(worker._futureLogs), 0)
         self.assertIsNot(worker._lccCommit, oldLcc)
         self.assertIsNot(worker._lucCommit, oldLuc)
+
+    def testFetchersAreQtFree(self):
+        """The worker must not create QProcesses.
+
+        QProcess::start() does not release the Python GIL on PySide6, so
+        starting one from the worker thread can deadlock against the GUI
+        thread destroying a Python-owned QObject (451e73a9, 50b04e8d).
+        """
+        import qgitc.logsfetcherqprocessworker as workerModule
+        from qgitc.datafetcher import SubprocessDataFetcher
+
+        self.assertTrue(issubclass(LogsFetcherImpl, SubprocessDataFetcher))
+        self.assertTrue(callable(getattr(LocalChangesFetcher, "pump", None)))
+        self.assertFalse(hasattr(workerModule, "QProcess"))
 
     def testRequestInterruptionQuitsEventLoopOnWorkerThread(self):
         class StrictEventLoop:

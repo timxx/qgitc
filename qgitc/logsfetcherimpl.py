@@ -14,13 +14,13 @@ from qgitc.common import (
     logger,
     toSubmodulePath,
 )
-from qgitc.datafetcher import DataFetcher
+from qgitc.datafetcher import SubprocessDataFetcher
 from qgitc.gitutils import Git
 
 log_fmt = "%H%x01%B%x01%an <%ae>%x01%ai%x01%cn <%ce>%x01%ci%x01%P"
 
 
-class LogsFetcherImpl(DataFetcher):
+class LogsFetcherImpl(SubprocessDataFetcher):
 
     # see LogsFetcherWorkerBase.logsAvailable for why this is `object`
     logsAvailable = Signal(object)

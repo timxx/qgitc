@@ -4,7 +4,7 @@ import os
 import time
 from typing import List
 
-from PySide6.QtCore import QEventLoop, QObject, QProcess, Qt, QThread, Signal
+from PySide6.QtCore import QEventLoop, QObject, Qt, QThread, QTimer, Signal
 
 from qgitc.applicationbase import ApplicationBase
 from qgitc.common import (
@@ -17,6 +17,12 @@ from qgitc.common import (
 from qgitc.gitutils import Git, GitProcess
 from qgitc.logsfetcherimpl import LogsFetcherImpl
 from qgitc.logsfetcherworkerbase import LogsFetcherWorkerBase
+from qgitc.subprocessrunner import StreamingProcess
+
+# How long a pump waits for output before letting the worker's event loop run
+# again. Long enough to avoid spinning, short enough to stay responsive to
+# interruption and to the composite emit timer.
+_PUMP_TIMEOUT_SECONDS = 0.01
 
 
 class LocalChangesFetcher(QObject):
@@ -25,9 +31,10 @@ class LocalChangesFetcher(QObject):
     def __init__(self, repoDir: str = None, isComposite=False, parent=None):
         super().__init__(parent)
         self._repoDir = repoDir
-        self._process: QProcess = None
-        self._processObj: QProcess = None
-        self._failedStart = False
+        self._process: StreamingProcess = None
+        self._data = b''
+        self._active = False
+        self._startError = None
         self.isComposite = isComposite
 
         self.hasLCC = False
@@ -35,65 +42,96 @@ class LocalChangesFetcher(QObject):
         self.untrackedFiles: List[str] = []
 
     def fetch(self):
-        self._failedStart = False
-        self._process = self._startProcess()
-
-    def cancel(self):
-        # Clear active markers first so finished during wait is ignored
-        process = self._process
-        self._process = None
+        self._data = b''
+        self._active = True
+        self._startError = None
         self.hasLCC = False
         self.hasLUC = False
         self.untrackedFiles = []
 
-        self._cancelProcess(process)
-
-    def _createProcess(self):
-        process = QProcess(self)
-        process.finished.connect(self._onFinished)
-        process.errorOccurred.connect(self._onError)
-        return process
-
-    def _startProcess(self):
         args = ["status", "--porcelain"]
         args.append("--untracked-files=all")
         if Git.versionGE(1, 7, 2):
             args.append("--ignore-submodules=dirty")
         args.append("-z")
 
-        if self._processObj is None:
-            self._processObj = self._createProcess()
-        process = self._processObj
+        env = os.environ.copy()
+        env["LANGUAGE"] = "en_US"
 
-        process.setWorkingDirectory(self._repoDir or Git.REPO_DIR)
-        process.start(GitProcess.GIT_BIN, args)
-        if self._failedStart:
-            return None
-
-        return process
-
-    def _cancelProcess(self, process: QProcess):
-        if not process:
+        gitBin = GitProcess.GIT_BIN
+        if not gitBin:
+            self._startError = FileNotFoundError("git executable not found")
             return
 
-        if process.state() != QProcess.NotRunning:
-            process.close()
-            process.waitForFinished(50)
-            if process.state() == QProcess.Running:
-                logger.warning("Kill git process")
-                process.kill()
-
-    def _onFinished(self, exitCode, exitStatus):
-        process: QProcess = self.sender()
-        if process != self._process:
+        try:
+            process = StreamingProcess(
+                [gitBin] + args,
+                cwd=self._repoDir or Git.REPO_DIR,
+                env=env)
+            process.start()
+        except OSError as e:
+            self._startError = e
             return
+
+        self._process = process
+
+    def pump(self, timeout: float = 0.0) -> bool:
+        """Read available output; return True while the process still runs.
+
+        Runs in the thread that owns the fetcher (the logs worker thread).
+        """
+        if not self._active:
+            return False
+
+        if self._startError is not None:
+            logger.warning("Failed to start git status: %s", self._startError)
+            self._startError = None
+            self._finish(False)
+            return False
+
+        if self._process is None:
+            return False
+
+        stdout, _stderr, done = self._process.pump(timeout)
+        if stdout:
+            self._data += stdout
+
+        if done:
+            self._finish(True)
+            return False
+
+        return True
+
+    def _finish(self, completed: bool):
+        process = self._process
         self._process = None
+        self._active = False
 
-        if exitCode == 0 and process.bytesAvailable():
-            data = bytes(process.readAllStandardOutput())
+        data = self._data
+        self._data = b''
+
+        exitCode = process.poll() if process is not None else None
+        if process is not None:
+            process.close()
+
+        if completed and exitCode == 0 and data:
             self._parseStatus(data)
 
         self.finished.emit()
+
+    def cancel(self):
+        # Clear active markers first so a later pump() is ignored
+        process = self._process
+        self._process = None
+        self._active = False
+        self._data = b''
+        self._startError = None
+        self.hasLCC = False
+        self.hasLUC = False
+        self.untrackedFiles = []
+
+        if process is not None:
+            process.close()
 
     def _parseStatus(self, data: bytes):
         if data and data[-1] == 0:
@@ -133,12 +171,6 @@ class LocalChangesFetcher(QObject):
         if self.untrackedFiles:
             self.hasLUC = True
 
-    def _onError(self, error: QProcess.ProcessError):
-        process: QProcess = self.sender()
-        if error == QProcess.FailedToStart:
-            self._failedStart = True
-            self.finished.emit()
-
 
 class LogsFetcherQProcessWorker(LogsFetcherWorkerBase):
 
@@ -169,11 +201,43 @@ class LogsFetcherQProcessWorker(LogsFetcherWorkerBase):
         self._quitEventLoopRequested.connect(
             self._quitEventLoop, Qt.QueuedConnection)
 
+        # The fetchers are Qt-free subprocesses (see SubprocessDataFetcher):
+        # nothing delivers their output through Qt signals, so this timer
+        # pumps them while the worker's event loop runs.
+        self._pumpTimer = QTimer(self)
+        self._pumpTimer.setSingleShot(True)
+        self._pumpTimer.timeout.connect(self._pumpFetchers)
+
     def run(self):
         if not self._submodules:
             self._fetchNormal()
         else:
             self._fetchComposite()
+
+    def _startPump(self):
+        if self._fetchers:
+            self._pumpTimer.start(0)
+
+    def _stopPump(self):
+        if self._pumpTimer is not None:
+            self._pumpTimer.stop()
+
+    def _pumpFetchers(self):
+        """Feed every running subprocess once, then re-arm while needed."""
+        blocked = False
+        for fetcher in list(self._fetchers):
+            # A fetcher can finish (and be removed) while pumping; the next
+            # queued fetcher is started by _onFetchFinished.
+            if fetcher not in self._fetchers:
+                continue
+            # Block on the first fetcher only: an idle fetch should not spin,
+            # and the remaining ones just drain what is already buffered.
+            timeout = 0.0 if blocked else _PUMP_TIMEOUT_SECONDS
+            blocked = True
+            fetcher.pump(timeout)
+
+        if self._fetchers:
+            self._pumpTimer.start(0)
 
     def _retireEventLoop(self):
         """Drop the event loop reference without destroying it here.
@@ -229,7 +293,9 @@ class LogsFetcherQProcessWorker(LogsFetcherWorkerBase):
 
         fetcher.fetch(*self._args)
 
+        self._startPump()
         self._eventLoop.exec()
+        self._stopPump()
         self._retireEventLoop()
 
         if self.isInterruptionRequested():
@@ -377,7 +443,9 @@ class LogsFetcherQProcessWorker(LogsFetcherWorkerBase):
             span.end()
             return
 
+        self._startPump()
         self._eventLoop.exec()
+        self._stopPump()
 
         logger.debug("fetch elapsed: %fs, localChangesEmitted=%s",
                      time.time() - b, self._localChangesEmitted)

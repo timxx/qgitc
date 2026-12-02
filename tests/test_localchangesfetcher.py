@@ -7,6 +7,11 @@ from qgitc.logsfetcherqprocessworker import LocalChangesFetcher
 from tests.base import TestBase
 
 
+def pumpFetcher(testCase, fetcher, timeout=1000):
+    """Drive a Qt-free fetcher until it stops; there are no Qt signals to wait for."""
+    testCase.wait(timeout, lambda: fetcher.pump(0.01))
+
+
 class TestLocalChangesFetcher(TestBase):
 
     def doCreateRepo(self):
@@ -19,7 +24,7 @@ class TestLocalChangesFetcher(TestBase):
         fetcher = LocalChangesFetcher(repoDir)
         spyFinished = QSignalSpy(fetcher.finished)
         fetcher.fetch()
-        self.wait(1000, lambda: spyFinished.count() == 0)
+        pumpFetcher(self, fetcher)
         self.assertEqual(spyFinished.count(), 1)
 
         self.assertFalse(fetcher.hasLCC)
@@ -38,7 +43,7 @@ class TestLocalChangesFetcherWithRepo(TestBase):
         fetcher = LocalChangesFetcher(self.gitDir.name)
         spyFinished = QSignalSpy(fetcher.finished)
         fetcher.fetch()
-        self.wait(1000, lambda: spyFinished.count() == 0)
+        pumpFetcher(self, fetcher)
         self.assertEqual(spyFinished.count(), 1)
 
         self.assertFalse(fetcher.hasLCC)
@@ -55,7 +60,7 @@ class TestLocalChangesFetcherWithRepo(TestBase):
         fetcher = LocalChangesFetcher(self.gitDir.name)
         spyFinished = QSignalSpy(fetcher.finished)
         fetcher.fetch()
-        self.wait(1000, lambda: spyFinished.count() == 0)
+        pumpFetcher(self, fetcher)
         self.assertEqual(spyFinished.count(), 1)
 
         self.assertFalse(fetcher.hasLCC)
@@ -73,7 +78,7 @@ class TestLocalChangesFetcherWithRepo(TestBase):
         fetcher = LocalChangesFetcher(self.gitDir.name)
         spyFinished = QSignalSpy(fetcher.finished)
         fetcher.fetch()
-        self.wait(1000, lambda: spyFinished.count() == 0)
+        pumpFetcher(self, fetcher)
         self.assertEqual(spyFinished.count(), 1)
 
         self.assertTrue(fetcher.hasLCC)
@@ -90,7 +95,7 @@ class TestLocalChangesFetcherWithRepo(TestBase):
         fetcher = LocalChangesFetcher(self.gitDir.name)
         spyFinished = QSignalSpy(fetcher.finished)
         fetcher.fetch()
-        self.wait(1000, lambda: spyFinished.count() == 0)
+        pumpFetcher(self, fetcher)
         self.assertEqual(spyFinished.count(), 1)
 
         self.assertFalse(fetcher.hasLCC)
@@ -110,7 +115,7 @@ class TestLocalChangesFetcherWithRepo(TestBase):
         fetcher = LocalChangesFetcher(self.gitDir.name)
         spyFinished = QSignalSpy(fetcher.finished)
         fetcher.fetch()
-        self.wait(1000, lambda: spyFinished.count() == 0)
+        pumpFetcher(self, fetcher)
         self.assertEqual(spyFinished.count(), 1)
 
         self.assertFalse(fetcher.hasLCC)
@@ -134,7 +139,7 @@ class TestLocalChangesFetcherWithRepo(TestBase):
         fetcher = LocalChangesFetcher(self.gitDir.name)
         spyFinished = QSignalSpy(fetcher.finished)
         fetcher.fetch()
-        self.wait(1000, lambda: spyFinished.count() == 0)
+        pumpFetcher(self, fetcher)
         self.assertEqual(spyFinished.count(), 1)
 
         self.assertTrue(fetcher.hasLCC)
