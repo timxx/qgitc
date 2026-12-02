@@ -2,6 +2,7 @@
 
 import bisect
 import os
+from collections import deque
 from typing import List
 
 from PySide6.QtCore import QObject, QTimer, Signal
@@ -99,9 +100,12 @@ class FindWorker(QObject):
             self._timer.start(0)
             return
 
-        data = "\n".join(sha1s).encode("utf-8")
-        self._process.write(data + b"\n")
+        # write() only queues the list, a writer thread feeds git, so a child
+        # that is still busy with the previous commit cannot block us here.
+        data = "\n".join(sha1s).encode("utf-8") + b"\n"
+        self._process.write(data)
         self._process.closeStdin()
+
         self._timer.start(0)
 
     def _pump(self):
@@ -155,6 +159,8 @@ class DiffFinder(QObject):
     def __init__(self, source: CommitSource, parent=None):
         super().__init__(parent)
         self._finders: List[FindWorker] = []
+        self._pendingFinders = deque()
+        self._finderGeneration = 0
         self._source = source
         self._result = []
         self._param: FindParameter = None
@@ -185,19 +191,33 @@ class DiffFinder(QObject):
         if not moduleSha1s:
             return False
 
-        # TODO: limit the number of finders running at the same time
-        for submodule, sha1s in moduleSha1s.items():
-            finder = FindWorker(submodule, self)
-            finder.resultAvailable.connect(
-                self._onResultAvailable)
-            finder.finished.connect(
-                self._onFindFinished)
-            self._finders.append(finder)
-            finder.find(sha1s, self._param, self._filterPath)
+        # Starting a finder spawns git, which is not free, and a big repository
+        # has one finder per submodule.  Start them one at a time between event
+        # loop iterations so pressing Enter cannot freeze the GUI.
+        self._pendingFinders = deque(moduleSha1s.items())
+        self._startNextFinder(self._finderGeneration)
 
         return True
 
+    def _startNextFinder(self, generation):
+        if generation != self._finderGeneration or not self._pendingFinders:
+            return
+
+        submodule, sha1s = self._pendingFinders.popleft()
+        finder = FindWorker(submodule, self)
+        finder.resultAvailable.connect(
+            self._onResultAvailable)
+        finder.finished.connect(
+            self._onFindFinished)
+        self._finders.append(finder)
+        finder.find(sha1s, self._param, self._filterPath)
+
+        if self._pendingFinders:
+            QTimer.singleShot(0, lambda: self._startNextFinder(generation))
+
     def cancel(self):
+        self._finderGeneration += 1
+        self._pendingFinders.clear()
         for finder in self._finders:
             finder.cancel()
         self._finders.clear()
@@ -214,7 +234,7 @@ class DiffFinder(QObject):
         self._sha1IndexMap.clear()
 
     def isRunning(self):
-        return len(self._finders) > 0
+        return bool(self._finders) or bool(self._pendingFinders)
 
     @property
     def findResult(self):
