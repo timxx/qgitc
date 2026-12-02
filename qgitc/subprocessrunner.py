@@ -24,11 +24,88 @@ waits.
 import os
 import queue
 import selectors
+import signal
 import subprocess
 import threading
 import time
 
 _CHUNK_SIZE = 64 * 1024
+
+if os.name == "nt":
+    import ctypes
+    import ctypes.wintypes
+
+    _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+    class _BasicLimitInformation(ctypes.Structure):
+        _fields_ = [
+            ("PerProcessUserTimeLimit", ctypes.c_int64),
+            ("PerJobUserTimeLimit", ctypes.c_int64),
+            ("LimitFlags", ctypes.wintypes.DWORD),
+            ("MinimumWorkingSetSize", ctypes.c_size_t),
+            ("MaximumWorkingSetSize", ctypes.c_size_t),
+            ("ActiveProcessLimit", ctypes.wintypes.DWORD),
+            ("Affinity", ctypes.c_size_t),
+            ("PriorityClass", ctypes.wintypes.DWORD),
+            ("SchedulingClass", ctypes.wintypes.DWORD),
+        ]
+
+    class _IoCounters(ctypes.Structure):
+        _fields_ = [(name, ctypes.c_uint64) for name in (
+            "ReadOperationCount", "WriteOperationCount", "OtherOperationCount",
+            "ReadTransferCount", "WriteTransferCount", "OtherTransferCount")]
+
+    class _ExtendedLimitInformation(ctypes.Structure):
+        _fields_ = [
+            ("BasicLimitInformation", _BasicLimitInformation),
+            ("IoInfo", _IoCounters),
+            ("ProcessMemoryLimit", ctypes.c_size_t),
+            ("JobMemoryLimit", ctypes.c_size_t),
+            ("PeakProcessMemoryUsed", ctypes.c_size_t),
+            ("PeakJobMemoryUsed", ctypes.c_size_t),
+        ]
+
+    _JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000
+    _JOB_OBJECT_EXTENDED_LIMIT_INFORMATION = 9
+    _kernel32.CreateJobObjectW.restype = ctypes.c_void_p
+    _kernel32.CreateJobObjectW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p]
+    _kernel32.SetInformationJobObject.argtypes = [
+        ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_uint32]
+    _kernel32.AssignProcessToJobObject.argtypes = [
+        ctypes.c_void_p, ctypes.c_void_p]
+    _kernel32.TerminateJobObject.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+    _kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+
+    def _createKillJob(handle):
+        """Put *handle* into a job object that kills its members on close.
+
+        ``git.exe`` on Windows is a launcher: killing it leaves the real
+        ``git.exe`` it spawned alive, and that grandchild keeps the stdout
+        pipe open.  Closing our read end while a read on it is still pending
+        then blocks the caller - a GUI freeze.  The job object kills the
+        whole tree instead.
+        """
+        job = _kernel32.CreateJobObjectW(None, None)
+        if not job:
+            return None
+
+        info = _ExtendedLimitInformation()
+        info.BasicLimitInformation.LimitFlags = \
+            _JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        ok = _kernel32.SetInformationJobObject(
+            job, _JOB_OBJECT_EXTENDED_LIMIT_INFORMATION,
+            ctypes.byref(info), ctypes.sizeof(info))
+        if not ok or not _kernel32.AssignProcessToJobObject(
+                ctypes.c_void_p(job), ctypes.c_void_p(handle)):
+            _kernel32.CloseHandle(ctypes.c_void_p(job))
+            return None
+        return job
+
+    def _terminateJob(job):
+        _kernel32.TerminateJobObject(ctypes.c_void_p(job), 1)
+
+    def _closeJob(job):
+        _kernel32.CloseHandle(ctypes.c_void_p(job))
 
 
 class StreamingProcess:
@@ -45,8 +122,14 @@ class StreamingProcess:
         self._args = [str(arg) for arg in args]
         self._cwd = cwd
         self._env = env
-        self._stdinWanted = stdin
+        # ``stdin`` is either False (no input), True (a pipe the owner writes
+        # to) or a path whose contents become the child's stdin.  A file never
+        # applies back pressure, so a child that reads its input lazily cannot
+        # block the caller while it is busy.
+        self._stdinWanted = stdin is True
+        self._stdinPath = stdin if isinstance(stdin, str) else None
         self._proc = None
+        self._job = None
         self._selector = None
         self._queue = None
         self._readers = []
@@ -90,11 +173,18 @@ class StreamingProcess:
         if self._proc is not None:
             raise RuntimeError("process already started")
 
+        stdin = subprocess.DEVNULL
+        inputFile = None
+        if self._stdinWanted:
+            stdin = subprocess.PIPE
+        elif self._stdinPath is not None:
+            inputFile = open(self._stdinPath, "rb")
+            stdin = inputFile
+
         kwargs = {
             "cwd": self._cwd,
             "env": self._env,
-            "stdin": subprocess.PIPE if self._stdinWanted
-                     else subprocess.DEVNULL,
+            "stdin": stdin,
             "stdout": subprocess.PIPE,
             "stderr": subprocess.PIPE,
             "bufsize": 0,
@@ -102,9 +192,18 @@ class StreamingProcess:
         if os.name == "nt":
             kwargs["creationflags"] = getattr(
                 subprocess, "CREATE_NO_WINDOW", 0)
+        else:
+            # Own process group so kill() can reach the whole tree, not just
+            # the direct child (``git submodule foreach`` spawns subshells).
+            kwargs["start_new_session"] = True
 
-        self._proc = subprocess.Popen(self._args, **kwargs)
+        try:
+            self._proc = subprocess.Popen(self._args, **kwargs)
+        finally:
+            if inputFile is not None:
+                inputFile.close()
         if os.name == "nt":
+            self._job = _createKillJob(int(self._proc._handle))
             self._startReaders()
         else:
             self._startSelector()
@@ -189,10 +288,53 @@ class StreamingProcess:
                 pass
 
     def kill(self):
-        """Kill the child process if it is still running."""
-        if self._proc is not None and self._proc.poll() is None:
+        """Kill the child process and everything it spawned."""
+        proc = self._proc
+        if proc is None:
+            return
+
+        if os.name == "nt":
+            if self._job is not None:
+                _terminateJob(self._job)
+                try:
+                    proc.wait(timeout=0.2)
+                except subprocess.TimeoutExpired:
+                    pass
+                return
+            if proc.poll() is None:
+                try:
+                    proc.kill()
+                except OSError:
+                    pass
+            return
+
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except OSError:
+            if proc.poll() is None:
+                try:
+                    proc.kill()
+                except OSError:
+                    pass
+
+    def terminate(self):
+        """Ask the child (and its process group) to exit on its own."""
+        proc = self._proc
+        if proc is None or proc.poll() is not None:
+            return
+
+        if os.name == "nt":
             try:
-                self._proc.kill()
+                proc.terminate()
+            except OSError:
+                pass
+            return
+
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+        except OSError:
+            try:
+                proc.terminate()
             except OSError:
                 pass
 
@@ -209,10 +351,7 @@ class StreamingProcess:
         self.closeStdin()
 
         if proc.poll() is None:
-            try:
-                proc.terminate()
-            except OSError:
-                pass
+            self.terminate()
             try:
                 proc.wait(timeout=terminateTimeout)
             except subprocess.TimeoutExpired:
@@ -318,7 +457,23 @@ class StreamingProcess:
             self._pendingErr += chunk
 
     def _release(self):
-        # every handle is gone, so nothing more can arrive
+        # Every handle is about to go, so nothing more can arrive.  A process
+        # the child left behind still holds the write end of the pipes though,
+        # and closing our read end while a read is pending blocks the caller
+        # (Windows: the CRT fd lock).  Remove the whole tree first.
+        if os.name == "nt":
+            if self._job is not None:
+                _terminateJob(self._job)
+        else:
+            try:
+                os.killpg(self._proc.pid, signal.SIGKILL)
+            except OSError:
+                pass
+
+        for thread in self._readers:
+            thread.join(0.5)
+        self._readers = []
+
         self._eof.update(("stdout", "stderr"))
 
         if self._selector is not None:
@@ -334,6 +489,6 @@ class StreamingProcess:
             except (OSError, ValueError):
                 pass
 
-        for thread in self._readers:
-            thread.join(0.5)
-        self._readers = []
+        if os.name == "nt" and self._job is not None:
+            _closeJob(self._job)
+            self._job = None

@@ -240,3 +240,89 @@ class TestStreamingProcess(unittest.TestCase):
         self.assertEqual(out, b"")
         self.assertEqual(err, b"")
         self.assertEqual(result.returncode, 0)
+
+    def testCloseStopsTheWholeProcessTree(self):
+        # git.exe on Windows is a launcher for the real git.exe; killing only
+        # the direct child leaves the grandchild holding the pipes, and closing
+        # them then blocks the caller.  A synthetic grandchild reproduces that.
+        proc = StreamingProcess(python(TREE_CODE))
+        proc.start()
+        grandchild = self._readPid(proc)
+
+        started = time.monotonic()
+        proc.close(terminateTimeout=0.2)
+        elapsed = time.monotonic() - started
+
+        self.assertLess(elapsed, 5.0,
+                        "close() blocked while the grandchild held the pipes")
+        self.assertTrue(self._waitGone(grandchild),
+                        "the grandchild survived close()")
+
+    def testKillStopsTheWholeProcessTree(self):
+        proc = StreamingProcess(python(TREE_CODE))
+        proc.start()
+        grandchild = self._readPid(proc)
+
+        proc.kill()
+
+        self.assertTrue(self._waitGone(grandchild),
+                        "the grandchild survived kill()")
+        # The pipes are free now, so releasing them must not block.
+        started = time.monotonic()
+        proc.close()
+        self.assertLess(time.monotonic() - started, 5.0)
+
+    def _readPid(self, proc):
+        data = b""
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            out, _err, _done = proc.pump(0.05)
+            data += out
+            if b"\n" in data:
+                return int(data.split()[0])
+
+        self.fail("the child did not report its grandchild pid")
+
+    def _waitGone(self, pid, timeout=10.0):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if not processExists(pid):
+                return True
+            time.sleep(0.1)
+        return not processExists(pid)
+
+
+TREE_CODE = (
+    "import subprocess, sys, time\n"
+    "flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0)\n"
+    "child = subprocess.Popen(\n"
+    "    [sys.executable, '-c', 'import time; time.sleep(60)'],\n"
+    "    creationflags=flags)\n"
+    "print(child.pid, flush=True)\n"
+    "time.sleep(60)\n"
+)
+
+
+def processExists(pid):
+    if os.name == "nt":
+        import ctypes
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        handle = kernel32.OpenProcess(0x1000, False, pid)
+        if not handle:
+            return False
+        try:
+            code = ctypes.c_ulong()
+            kernel32.GetExitCodeProcess(
+                ctypes.c_void_p(handle), ctypes.byref(code))
+            return code.value == 259  # STILL_ACTIVE
+        finally:
+            kernel32.CloseHandle(ctypes.c_void_p(handle))
+
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
