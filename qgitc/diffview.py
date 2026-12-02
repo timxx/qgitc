@@ -46,6 +46,7 @@ from qgitc.difffetcher import DiffFetcher
 from qgitc.diffutils import DiffType, FileInfo, FileState
 from qgitc.gitutils import Git, GitProcess
 from qgitc.patchviewer import PatchViewer
+from qgitc.subprocessrunner import StreamingProcess
 
 
 def _makeTextIcon(text, textColor, font: QFont):
@@ -208,6 +209,8 @@ class DiffView(QWidget):
 
     localChangeRestored = Signal()
 
+    _DIFFTOOL_PUMP_INTERVAL_MS = 100
+
     def __init__(self, parent=None):
         super(DiffView, self).__init__(parent)
 
@@ -345,6 +348,10 @@ class DiffView(QWidget):
             self.__onFetchFinished)
 
         self._difftoolProc = None
+        self._difftoolError = bytearray()
+        self._difftoolTimer = QTimer(self)
+        self._difftoolTimer.setSingleShot(True)
+        self._difftoolTimer.timeout.connect(self.__pumpDiffTool)
         self._withinFileRowChanged = False
 
         self.fileListView.setSelectionMode(QAbstractItemView.ExtendedSelection)
@@ -560,32 +567,53 @@ class DiffView(QWidget):
             args.append(filePath)
 
         if self._difftoolProc:
-            QObject.disconnect(self._difftoolProc,
-                               SIGNAL("finished(int, QProcess::ExitStatus)"),
-                               self.__onDiffToolFinished)
+            self._difftoolTimer.stop()
+            self._difftoolProc.kill()
+            self._difftoolProc.close(terminateTimeout=0.0)
 
-        self._difftoolProc = QProcess(self)
-        self._difftoolProc.setWorkingDirectory(cwd)
-        # only care about the error
-        self._difftoolProc.finished.connect(self.__onDiffToolFinished)
+        self._difftoolError = bytearray()
+        self._difftoolProc = StreamingProcess(
+            [GitProcess.GIT_BIN] + args, cwd=cwd, stdin=True)
+        try:
+            self._difftoolProc.start()
+        except OSError as e:
+            logger.warning("Failed to start git difftool: %s", e)
+            self._difftoolProc = None
+            return
 
-        self._difftoolProc.start(GitProcess.GIT_BIN, args)
+        self._difftoolTimer.start(self._DIFFTOOL_PUMP_INTERVAL_MS)
 
         app = ApplicationBase.instance()
         app.trackFeatureUsage("diffview.run_diff")
 
-    def __onDiffToolFinished(self, exitCode, exitStatus):
-        if exitStatus == QProcess.CrashExit:
+    def __pumpDiffTool(self):
+        process = self._difftoolProc
+        if process is None:
+            return
+
+        _, stderr, done = process.pump(0.0)
+        self._difftoolError += stderr
+
+        if not done:
+            self._difftoolTimer.start(self._DIFFTOOL_PUMP_INTERVAL_MS)
+            return
+
+        exitCode = process.poll()
+        process.close()
+        self.__onDiffToolFinished(exitCode)
+
+    def __onDiffToolFinished(self, exitCode):
+        if exitCode is not None and exitCode < 0:
             QMessageBox.critical(
                 self, self.window().windowTitle(),
                 self.tr("The external diff tool crashed!"))
-        elif exitCode != 0:
-            data = self._difftoolProc.readAllStandardError()
-            if data:
+        elif exitCode:
+            if self._difftoolError:
                 QMessageBox.critical(
                     self, self.window().windowTitle(),
-                    data.data().decode("utf-8"))
+                    bytes(self._difftoolError).decode("utf-8", errors="replace"))
 
+        self._difftoolError = bytearray()
         self._difftoolProc = None
 
     def __onFileListViewDoubleClicked(self, index):

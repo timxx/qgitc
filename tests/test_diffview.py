@@ -1,12 +1,16 @@
 # -*- coding: utf-8 -*-
 """Unit tests for DiffView's incremental per-file diff accumulation."""
 
+import sys
+from unittest.mock import patch
+
 from PySide6.QtCore import Qt
 
 from qgitc.applicationbase import ApplicationBase
 from qgitc.common import Commit
 from qgitc.diffutils import DiffType, FileInfo, FileState
 from qgitc.diffview import DiffView, FileListModel
+from qgitc.subprocessrunner import StreamingProcess
 from tests.base import TestBase
 
 
@@ -554,3 +558,49 @@ class TestDiffViewFileNavigation(TestBase):
         self._view._DiffView__onFileRowChanged("not-listed.txt")
 
         self.assertEqual(current, self._view.fileListView.currentIndex())
+
+
+class TestDiffViewDiffToolPump(TestBase):
+    """The external difftool child is pumped instead of using QProcess."""
+
+    def doCreateRepo(self):
+        pass
+
+    def setUp(self):
+        super().setUp()
+        self._view = DiffView()
+
+    def tearDown(self):
+        self._view.deleteLater()
+        super().tearDown()
+
+    def _startFakeTool(self, code: str):
+        self._view._difftoolProc = StreamingProcess(
+            [sys.executable, "-c", code], stdin=True)
+        self._view._difftoolProc.start()
+        self._view._difftoolError = bytearray()
+
+    def _waitForTool(self):
+        pump = getattr(self._view, "_DiffView__pumpDiffTool")
+        pump()
+        self.wait(10000, lambda: self._view._difftoolProc is not None)
+
+    def testPumpReportsStderrOnFailure(self):
+        self._startFakeTool(
+            "import sys; sys.stderr.write('boom'); sys.exit(2)")
+
+        with patch("qgitc.diffview.QMessageBox") as box:
+            self._waitForTool()
+
+        self.assertIsNone(self._view._difftoolProc)
+        box.critical.assert_called_once()
+        self.assertIn("boom", box.critical.call_args[0][2])
+
+    def testPumpIsSilentOnSuccess(self):
+        self._startFakeTool("print('ok')")
+
+        with patch("qgitc.diffview.QMessageBox") as box:
+            self._waitForTool()
+
+        self.assertIsNone(self._view._difftoolProc)
+        box.critical.assert_not_called()
