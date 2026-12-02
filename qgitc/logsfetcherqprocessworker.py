@@ -201,9 +201,9 @@ class LogsFetcherQProcessWorker(LogsFetcherWorkerBase):
         self._quitEventLoopRequested.connect(
             self._quitEventLoop, Qt.QueuedConnection)
 
-        # The fetchers are Qt-free subprocesses (see SubprocessDataFetcher):
-        # nothing delivers their output through Qt signals, so this timer
-        # pumps them while the worker's event loop runs.
+        # The fetchers are Qt-free subprocesses (see DataFetcher) and nothing
+        # delivers their output through Qt signals, so this timer pumps them
+        # while the worker's event loop runs.
         self._pumpTimer = QTimer(self)
         self._pumpTimer.setSingleShot(True)
         self._pumpTimer.timeout.connect(self._pumpFetchers)

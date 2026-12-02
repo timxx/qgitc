@@ -14,16 +14,20 @@ from qgitc.common import (
     logger,
     toSubmodulePath,
 )
-from qgitc.datafetcher import SubprocessDataFetcher
+from qgitc.datafetcher import DataFetcher
 from qgitc.gitutils import Git
 
 log_fmt = "%H%x01%B%x01%an <%ae>%x01%ai%x01%cn <%ce>%x01%ci%x01%P"
 
 
-class LogsFetcherImpl(SubprocessDataFetcher):
+class LogsFetcherImpl(DataFetcher):
 
     # see LogsFetcherWorkerBase.logsAvailable for why this is `object`
     logsAvailable = Signal(object)
+
+    # The logs worker drives pump() from its own event loop, see
+    # logsfetcherqprocessworker._pumpFetchers().
+    autoPump = False
 
     def __init__(self, repoDir=None, parent=None):
         super().__init__(parent)

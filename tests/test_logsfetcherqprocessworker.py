@@ -214,9 +214,11 @@ class TestLogsFetcherQProcessWorker(TestBase):
         thread destroying a Python-owned QObject (451e73a9, 50b04e8d).
         """
         import qgitc.logsfetcherqprocessworker as workerModule
-        from qgitc.datafetcher import SubprocessDataFetcher
+        from qgitc.datafetcher import DataFetcher
 
-        self.assertTrue(issubclass(LogsFetcherImpl, SubprocessDataFetcher))
+        self.assertTrue(issubclass(LogsFetcherImpl, DataFetcher))
+        self.assertFalse(LogsFetcherImpl.autoPump,
+                         "the worker drives LogsFetcherImpl.pump() itself")
         self.assertTrue(callable(getattr(LocalChangesFetcher, "pump", None)))
         self.assertFalse(hasattr(workerModule, "QProcess"))
 
