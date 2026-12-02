@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import os
 from typing import Optional
 
-from PySide6.QtCore import QObject, QProcess, QProcessEnvironment
+from PySide6.QtCore import QObject, QTimer
 
 from qgitc.gitutils import GitProcess
 from qgitc.resolver.enums import (
@@ -22,6 +23,7 @@ from qgitc.resolver.models import (
     ResolvePrompt,
 )
 from qgitc.resolver.services import ResolveServices
+from qgitc.subprocessrunner import StreamingProcess
 
 # Output git mergetool writes when it cannot use a merge tool for this
 # repository. It then waits on stdin for an answer that never comes, which is
@@ -49,11 +51,21 @@ def isNoUsableMergetoolOutput(text: str) -> bool:
 
 class GitMergetoolHandler(ResolveHandler):
 
+    # How long a single pump may block; git mergetool prints a prompt and then
+    # waits for an answer, so the handler has to come back to the event loop.
+    _PUMP_INTERVAL_MS = 50
+
     def __init__(self, parent: Optional[QObject] = None):
         super().__init__(parent)
         self._ctx: Optional[ResolveContext] = None
         self._services: ResolveServices = None
-        self._process: Optional[QProcess] = None
+        self._process: Optional[StreamingProcess] = None
+        self._stdout = bytearray()
+        self._stderr = bytearray()
+        self._startError: Optional[OSError] = None
+        self._timer = QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.timeout.connect(self._pump)
         self._promptId = 1
         self._awaitingPrompt = False
         self._pendingPrompt: Optional[ResolvePrompt] = None
@@ -67,8 +79,11 @@ class GitMergetoolHandler(ResolveHandler):
         self._start()
 
     def cancel(self):
+        self._timer.stop()
         if self._process is not None:
             self._process.kill()
+            self._process.close(terminateTimeout=0.0)
+            self._process = None
 
     def _emit(self, ev: ResolveEvent):
         self._services.manager.emitEvent(ev)
@@ -129,27 +144,57 @@ class GitMergetoolHandler(ResolveHandler):
         args = ["mergetool", "--no-prompt", f"--tool={ctx.mergetoolName}"]
         args.append(ctx.path)
 
-        self._process = QProcess(self)
-        self._process.readyReadStandardOutput.connect(self._onStdout)
-        self._process.finished.connect(self._onFinished)
-        self._process.errorOccurred.connect(self._onErrorOccurred)
-        self._process.setWorkingDirectory(ctx.repoDir)
-
-        env = QProcessEnvironment.systemEnvironment()
-        env.insert("LANGUAGE", "en_US")
-        self._process.setProcessEnvironment(env)
+        env = os.environ.copy()
+        env["LANGUAGE"] = "en_US"
 
         self._emit(ResolveEvent(
             kind=ResolveEventKind.STEP,
             message=self.tr("Launching merge tool: {0}").format(
                 ctx.mergetoolName),
             method=ResolveMethod.MERGETOOL))
-        self._process.start(GitProcess.GIT_BIN, args)
 
-    def _onStdout(self):
-        if self._process is None or not self._process.bytesAvailable():
+        self._process = StreamingProcess(
+            [GitProcess.GIT_BIN] + args, cwd=ctx.repoDir, env=env, stdin=True)
+        try:
+            self._process.start()
+        except OSError as e:
+            # Report asynchronously, like a QProcess start failure used to be.
+            self._startError = e
+            self._timer.start(0)
             return
-        data = self._process.readAllStandardOutput().data()
+
+        self._timer.start(0)
+
+    def _pump(self):
+        process = self._process
+        if process is None:
+            return
+
+        if self._startError is not None:
+            self._startError = None
+            self._process = None
+            self._emitOutcome(True, ResolveOutcome(
+                status=ResolveOutcomeStatus.FAILED,
+                message=self.tr("Failed to start the merge tool"),
+            ))
+            return
+
+        stdout, stderr, done = process.pump(0.0)
+        self._stdout += stdout
+        self._stderr += stderr
+        self._onStdout(stdout)
+
+        if not done:
+            self._timer.start(self._PUMP_INTERVAL_MS)
+            return
+
+        exitCode = process.poll()
+        process.close()
+        self._onFinished(exitCode)
+
+    def _onStdout(self, data: bytes):
+        if self._process is None or not data:
+            return
 
         # Auto-answer: do not continue other unresolved paths.
         if b"Continue merging other unresolved paths [y/n]?" in data:
@@ -217,31 +262,16 @@ class GitMergetoolHandler(ResolveHandler):
             # Unknown prompt; do not guess.
             return
 
-    def _onErrorOccurred(self, error: object):
-        if error != QProcess.ProcessError.FailedToStart:
-            return
-
-        # QProcess does not emit `finished` when the process could not start,
-        # so report it here or the caller waits forever.
-        self._emitOutcome(True, ResolveOutcome(
-            status=ResolveOutcomeStatus.FAILED,
-            message=self.tr("Failed to start the merge tool"),
-        ))
-
-    def _onFinished(self, exitCode: int, exitStatus: object):
+    def _onFinished(self, exitCode: Optional[int]):
         if self._noMergetool:
             self._emitOutcome(True, self._noMergetoolOutcome())
             return
 
-        stdout = ""
-        err = ""
-        if self._process is not None:
-            stdout = self._process.readAllStandardOutput().data().decode(
-                "utf-8", errors="replace")
-            err = self._process.readAllStandardError().data().decode(
-                "utf-8", errors="replace")
+        self._process = None
+        stdout = bytes(self._stdout).decode("utf-8", errors="replace")
+        err = bytes(self._stderr).decode("utf-8", errors="replace")
 
-        if exitCode != 0:
+        if exitCode:
             if isNoUsableMergetoolOutput(err + "\n" + stdout):
                 self._emitOutcome(True, self._noMergetoolOutcome())
                 return
