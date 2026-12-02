@@ -88,6 +88,7 @@ class TestThreadShutdownCrash(unittest.TestCase):
 
             os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
+            import shiboken6
             from PySide6.QtCore import QThread
             from qgitc.application import Application
             from shiboken6 import delete
@@ -112,7 +113,12 @@ class TestThreadShutdownCrash(unittest.TestCase):
             # Exit must drain orphaned threads so the interpreter is not torn
             # down while a thread is still executing Python.
             app.aboutToQuit.emit()
-            if thread.isRunning():
+            # The application owns the orphaned thread now: once it finishes,
+            # its deleteLater() may be dispatched while the exit drain still
+            # runs an event loop, so the wrapper itself can already be gone.
+            if app._orphanedThreads:
+                raise AssertionError("orphaned threads were not drained at exit")
+            if shiboken6.isValid(thread) and thread.isRunning():
                 raise AssertionError("orphaned thread still running after exit drain")
 
             app.quit()
