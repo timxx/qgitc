@@ -116,6 +116,7 @@ class DiffFinder(QObject):
         self._filterPath: List[str] = None
         self._submodules: List[str] = None
         self._sha1IndexMap = {}
+        self._finished = False
 
     def updateParameters(self, param: FindParameter, filterPath: List[str], submodules: List[str]):
         """True if the parameters are updated, False otherwise."""
@@ -135,6 +136,7 @@ class DiffFinder(QObject):
 
     def findAsync(self):
         self.cancel()
+        self._finished = False
 
         moduleSha1s = self._dispatchCommits()
         if not moduleSha1s:
@@ -170,6 +172,7 @@ class DiffFinder(QObject):
         for finder in self._finders:
             finder.cancel()
         self._finders.clear()
+        self._finished = True
 
     def reset(self):
         self.cancel()
@@ -220,12 +223,20 @@ class DiffFinder(QObject):
 
     def _onFindFinished(self, exitCode):
         finder: FindWorker = self.sender()
-        if finder in self._finders:
-            self._finders.remove(finder)
-        if self._finders:
+        if finder not in self._finders:
             return
 
-        if exitCode != 0:
+        self._finders.remove(finder)
+        # Queued finders still have to run; reporting a result now would
+        # freeze the search at whatever the first finder found (or failed to
+        # find).  Their own finished() signals finish the search later.
+        if self._finders or self._pendingFinders:
+            return
+        if self._finished:
+            return
+        self._finished = True
+
+        if exitCode != 0 and finder.crashed:
             self.findFinished.emit(FIND_CANCELED)
         elif not self._result:
             self.findFinished.emit(FIND_NOTFOUND)

@@ -3,8 +3,14 @@ from unittest.mock import patch
 
 from PySide6.QtTest import QSignalSpy
 
-from qgitc.common import FIND_EXTACT, FindField, FindParameter
-from qgitc.difffinder import FindWorker
+from qgitc.common import (
+    FIND_CANCELED,
+    FIND_EXTACT,
+    FIND_NOTFOUND,
+    FindField,
+    FindParameter,
+)
+from qgitc.difffinder import DiffFinder, FindWorker
 from qgitc.gitutils import Git, GitProcess
 from tests.base import TestBase
 
@@ -114,4 +120,50 @@ class TestFindWorker(TestBase):
 
         self.assertEqual(spyFinished.count(), 1)
         self.assertNotEqual(spyFinished.at(0)[0], 0)
+
+
+class TestDiffFinder(TestBase):
+
+    def doCreateRepo(self):
+        pass
+
+    def _attach(self, finder):
+        finder.finished.connect(self._diffFinder._onFindFinished)
+        self._diffFinder._finders.append(finder)
+
+    def testFailedFinderWaitsForPendingFinders(self):
+        self._diffFinder = DiffFinder(None)
+        spy = QSignalSpy(self._diffFinder.findFinished)
+
+        first = FindWorker(".")
+        self._attach(first)
+        self._diffFinder._pendingFinders.append((".", ["deadbeef"]))
+
+        first.finished.emit(1)
+        self.assertEqual(spy.count(), 0,
+                         "reported a result while finders were still queued")
+
+        self._diffFinder._pendingFinders.clear()
+        second = FindWorker(".")
+        self._attach(second)
+        second.finished.emit(-1)
+
+        self.assertEqual(spy.count(), 1)
+        self.assertEqual(spy.at(0)[0], FIND_NOTFOUND)
+
+        # A duplicate finish from the same worker must not emit twice.
+        second.finished.emit(-1)
+        self.assertEqual(spy.count(), 1)
+
+    def testCrashedFinderReportsCanceled(self):
+        self._diffFinder = DiffFinder(None)
+        spy = QSignalSpy(self._diffFinder.findFinished)
+
+        finder = FindWorker(".")
+        self._attach(finder)
+        finder._crashed = True
+        finder.finished.emit(1)
+
+        self.assertEqual(spy.count(), 1)
+        self.assertEqual(spy.at(0)[0], FIND_CANCELED)
 
