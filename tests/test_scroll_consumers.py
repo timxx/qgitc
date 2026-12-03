@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-from PySide6.QtCore import QPointF, QRect
+from PySide6.QtCore import QPointF, QRect, Qt
+from PySide6.QtGui import QColor
 
 from qgitc.blameline import BlameLine
 from qgitc.blamesourceviewer import BlameSourceViewer
@@ -169,6 +170,38 @@ class TestPixelScrollConsumers(TestBase):
                          (0, 0, 0))
         image = self.panel.viewport().grab().toImage()
         self.assertTrue(image.isNull() or image.width() > 0)
+
+    def testCursorBoxKeepsBottomEdgeInsideViewport(self):
+        # the current line can be the partly visible one at the bottom of
+        # the code view: the box around it has to paint its bottom edge on
+        # the last visible pixel instead of losing it below the viewport
+        self.viewer.resize(800, 150)
+        self.processEvents()
+        viewport = self.viewer.viewport()
+
+        self.viewer.gotoLine(20)
+        value = self.viewer.lineTop(20) - (viewport.height() - 5)
+        self.viewer.verticalScrollBar().setValue(value)
+        self.processEvents()
+
+        lineRect = self.viewer._lineRect(20)
+        self.assertTrue(lineRect.isValid())
+        self.assertGreater(lineRect.bottom(), viewport.rect().bottom())
+
+        cursorRect = self.viewer._cursorRect()
+        self.assertTrue(cursorRect.isValid())
+        self.assertTrue(viewport.rect().contains(cursorRect))
+        # drawRect() paints the bottom edge one row below the rect, so the
+        # box has to stop on the last visible row
+        self.assertEqual(cursorRect.top() + cursorRect.height(),
+                         viewport.rect().bottom())
+
+        image = viewport.grab().toImage()
+        grey = QColor(Qt.gray).rgb()
+        rows = [sum(1 for x in range(image.width())
+                    if image.pixelColor(x, y).rgb() == grey)
+                for y in range(image.height() - 2, image.height())]
+        self.assertGreater(max(rows), image.width() // 2)
 
     def testPanelContentStartsOnTheCodeRow(self):
         # the panel keeps its own viewport a few pixels inside the widget;

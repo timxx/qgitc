@@ -108,12 +108,6 @@ class BlameSourceViewer(SourceViewer):
         ApplicationBase.instance().postEvent(ApplicationBase.instance(), event)
 
     def _lineRect(self, lineNo):
-        firstLine = self.firstVisibleLine()
-        if lineNo < firstLine:
-            return QRect()
-        if lineNo > firstLine + self._linesPerPage():
-            return QRect()
-
         offset = self.contentOffset()
         # the target line's own pixel top: a line may span several
         # visual rows (word wrap) and folded blocks collapse lines
@@ -176,17 +170,37 @@ class BlameSourceViewer(SourceViewer):
 
         self.currentLineChanged.emit(newLine)
 
+    def _cursorRect(self):
+        """The box around the current line, kept inside the viewport.
+
+        The current line is often the partly visible one at the bottom:
+        its rect runs past the viewport there, so drawing it as is drops
+        the bottom edge and the box looks open.
+        """
+        if not self._cursor.isValid() or self._cursor.hasSelection():
+            return QRect()
+
+        lineRect = self._lineRect(self._cursor.beginLine())
+        if not lineRect.isValid():
+            return QRect()
+
+        rect = lineRect.adjusted(1, 0, 0, 0)
+        # drawRect() paints the bottom edge one row below the rect's last
+        # row, so the rect has to stop there to keep that edge visible
+        viewportHeight = self.viewport().height()
+        if rect.top() + rect.height() > viewportHeight - 1:
+            rect.setHeight(max(1, viewportHeight - 1 - rect.top()))
+
+        return rect.intersected(self.viewport().rect())
+
     def paintEvent(self, event):
         super().paintEvent(event)
-        if self._cursor.isValid() and \
-                not self._cursor.hasSelection():
-            lineNo = self._cursor.beginLine()
-            lineRect = self._lineRect(lineNo)
-            if not lineRect.isValid():
-                return
+        lineRect = self._cursorRect()
+        if not lineRect.isValid():
+            return
 
-            painter = QPainter(self.viewport())
-            pen = QPen(Qt.gray)
-            pen.setCosmetic(True)
-            painter.setPen(pen)
-            painter.drawRect(lineRect.adjusted(1, 0, 0, 0))
+        painter = QPainter(self.viewport())
+        pen = QPen(Qt.gray)
+        pen.setCosmetic(True)
+        painter.setPen(pen)
+        painter.drawRect(lineRect)
