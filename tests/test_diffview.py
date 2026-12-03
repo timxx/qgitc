@@ -606,3 +606,19 @@ class TestDiffViewDiffToolPump(TestBase):
         self.assertFalse(self._view._difftool.running)
         self.assertEqual(self._done, [0])
         box.critical.assert_not_called()
+
+    def testFailedStartWarnsInsteadOfReportingACrash(self):
+        """A missing executable is a start failure, not a crashed difftool."""
+        self._done = []
+        self._view._difftool.finished.connect(self._done.append)
+
+        self.assertFalse(self._view._difftool.start(
+            ["definitely-not-a-program"], stdin=True))
+
+        with patch("qgitc.diffview.QMessageBox") as box:
+            self._waitForTool()
+
+        self.assertEqual(self._done, [-1])
+        box.warning.assert_called_once()
+        box.critical.assert_not_called()
+        self.assertIn("Failed to start", box.warning.call_args[0][2])

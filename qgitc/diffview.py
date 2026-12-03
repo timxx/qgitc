@@ -583,7 +583,14 @@ class DiffView(QWidget):
         self._difftoolError += data
 
     def __onDiffToolFinished(self, exitCode):
-        if exitCode is not None and exitCode < 0:
+        if self._difftool.startError is not None:
+            # A start failure is reported asynchronously as finished(-1); do
+            # not turn it into a crash report.
+            QMessageBox.warning(
+                self, self.window().windowTitle(),
+                self.tr("Failed to start the external diff tool: %s") %
+                self._difftool.startError)
+        elif self._difftool.crashed:
             QMessageBox.critical(
                 self, self.window().windowTitle(),
                 self.tr("The external diff tool crashed!"))
@@ -970,9 +977,10 @@ class DiffView(QWidget):
         self.commit = None
         self._delayCommit = None
         self._delayShowTimer.stop()
-        # Deactivate (not cancel) so onDataFinished returns early and never emits
-        # fetchFinished.  This stops the sub-commit cascade without blocking the
-        # GUI thread — the running process is killed lazily on the next fetch().
+        # Deactivate (not cancel) so late output does not reach this view and
+        # no fetchFinished is emitted for a diff we no longer show.  The child
+        # is detached and stopped in the background, so the GUI thread never
+        # waits for it and its pipes cannot be left blocked.
         self._commitList = []
         self.fetcher.deactivate()
 
