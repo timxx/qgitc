@@ -65,6 +65,18 @@ class TestQtStreamingProcess(TestBase):
         self.assertEqual(spyFinished.count(), 1)
         self.assertEqual(spyFinished.at(0)[0], -1)
 
+    def testEmptyCommandLineFinishesAsynchronously(self):
+        runner = self._createRunner()
+        spyFinished = QSignalSpy(runner.finished)
+
+        self.assertFalse(runner.start([]))
+        self.assertIsInstance(runner.startError, ValueError)
+        self.assertEqual(spyFinished.count(), 0)
+
+        self.wait(10000, lambda: spyFinished.count() == 0)
+        self.assertEqual(spyFinished.count(), 1)
+        self.assertEqual(spyFinished.at(0)[0], -1)
+
     def testManualPumpDoesNotNeedATimer(self):
         runner = self._createRunner(autoPump=False)
         spyFinished = QSignalSpy(runner.finished)

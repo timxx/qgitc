@@ -21,6 +21,7 @@ and waited on from any thread, and the owner never holds a Qt lock while it
 waits.
 """
 
+import logging
 import os
 import queue
 import selectors
@@ -28,6 +29,8 @@ import signal
 import subprocess
 import threading
 import time
+
+logger = logging.getLogger(__name__)
 
 _CHUNK_SIZE = 64 * 1024
 
@@ -87,6 +90,8 @@ if os.name == "nt":
         """
         job = _kernel32.CreateJobObjectW(None, None)
         if not job:
+            logger.warning("Failed to create the kill job: error %s",
+                           ctypes.get_last_error())
             return None
 
         info = _ExtendedLimitInformation()
@@ -97,6 +102,9 @@ if os.name == "nt":
             ctypes.byref(info), ctypes.sizeof(info))
         if not ok or not _kernel32.AssignProcessToJobObject(
                 ctypes.c_void_p(job), ctypes.c_void_p(handle)):
+            logger.warning(
+                "Failed to assign the child to its kill job: error %s; "
+                "grandchildren may survive", ctypes.get_last_error())
             _kernel32.CloseHandle(ctypes.c_void_p(job))
             return None
         return job
@@ -139,6 +147,8 @@ class StreamingProcess:
         self._eof = set()
         self._pendingOut = bytearray()
         self._pendingErr = bytearray()
+        self._closed = False
+        self._killed = False
 
     def __repr__(self):
         state = "running" if self.running else "stopped"
@@ -165,6 +175,22 @@ class StreamingProcess:
     @property
     def returncode(self):
         return self._proc.poll() if self._proc is not None else None
+
+    @property
+    def crashed(self):
+        """True when the child died from a crash, not from a normal exit.
+
+        A signal death is negative on POSIX.  On Windows an unhandled
+        exception yields a status code in the NTSTATUS range, which is
+        positive (0xC0000005 for an access violation), so testing for a
+        negative code there never matches.
+        """
+        code = self.returncode
+        if code is None or self._killed:
+            return False
+        if os.name == "nt":
+            return code >= 0x80000000
+        return code < 0
 
     def start(self):
         """Start the child process.
@@ -329,6 +355,7 @@ class StreamingProcess:
         if proc is None:
             return
 
+        self._killed = True
         if os.name == "nt":
             if self._job is not None:
                 _terminateJob(self._job)
@@ -359,6 +386,7 @@ class StreamingProcess:
         if proc is None or proc.poll() is not None:
             return
 
+        self._killed = True
         if os.name == "nt":
             try:
                 proc.terminate()
@@ -380,6 +408,9 @@ class StreamingProcess:
         The child gets ``terminateTimeout`` seconds to exit on SIGTERM (or a
         Windows ``TerminateProcess``) before it is killed.
         """
+        if self._closed:
+            return
+        self._closed = True
         proc = self._proc
         if proc is None:
             return
@@ -500,7 +531,9 @@ class StreamingProcess:
         if os.name == "nt":
             if self._job is not None:
                 _terminateJob(self._job)
-        else:
+        elif self._proc.poll() is None:
+            # The child was already reaped: its pid (and process group) may
+            # already belong to someone else by now.
             try:
                 os.killpg(self._proc.pid, signal.SIGKILL)
             except OSError:

@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 
+import threading
+
 from PySide6.QtCore import QObject, QTimer, Signal
 
 from qgitc.subprocessrunner import StreamingProcess
@@ -32,8 +34,9 @@ class QtStreamingProcess(QObject):
         self._interval = self.PUMP_INTERVAL_MS if interval is None else interval
         self._autoPump = autoPump
         self._process: StreamingProcess = None
-        self._startError: OSError = None
+        self._startError: Exception = None
         self._failedStart = False
+        self._crashed = False
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.setInterval(self._interval)
@@ -51,6 +54,11 @@ class QtStreamingProcess(QObject):
     def running(self):
         return self._process is not None
 
+    @property
+    def crashed(self):
+        """True when the finished child died from a crash (see StreamingProcess)."""
+        return self._crashed
+
     def start(self, args, cwd: str = None, env: dict = None, stdin=False) -> bool:
         """Start the child and begin pumping it.
 
@@ -61,15 +69,30 @@ class QtStreamingProcess(QObject):
         self.cancel()
         self._startError = None
         self._failedStart = False
+        self._crashed = False
 
-        process = StreamingProcess(args, cwd=cwd, env=env, stdin=stdin)
-        try:
-            process.start()
-        except OSError as e:
-            self._startError = e
+        if isinstance(args, str):
+            args = [args]
+        elif args is None:
+            args = []
+        else:
+            args = list(args)
+
+        # An empty command is a configuration error, not something Popen
+        # defines: it raises OSError on Windows but IndexError on POSIX, which
+        # used to escape this method and crash the caller.
+        if not args or not args[0]:
+            self._startError = ValueError("empty command line")
             self._failedStart = True
         else:
-            self._process = process
+            process = StreamingProcess(args, cwd=cwd, env=env, stdin=stdin)
+            try:
+                process.start()
+            except (OSError, ValueError, TypeError) as e:
+                self._startError = e
+                self._failedStart = True
+            else:
+                self._process = process
 
         if self._autoPump:
             self._timer.start(0)
@@ -111,6 +134,9 @@ class QtStreamingProcess(QObject):
             return True
 
         code = process.poll()
+        # Test doubles and older StreamingProcess stand-ins may not expose the
+        # crash classification; a missing attribute is not a crash.
+        self._crashed = bool(getattr(process, "crashed", False))
         self._process = None
         process.close()
         self.finished.emit(code if code is not None else -1)
@@ -124,10 +150,32 @@ class QtStreamingProcess(QObject):
         """Stop pumping and close the child, without emitting ``finished``."""
         self._timer.stop()
         self._failedStart = False
+        self._crashed = False
 
         process, self._process = self._process, None
         if process is not None:
             process.close()
+
+    def abandon(self):
+        """Stop reporting and stop the child in the background.
+
+        :meth:`cancel` can block for seconds while it terminates a child and
+        joins its reader threads; on the GUI thread that freezes the window.
+        Owners that no longer care about the output (a fetcher being
+        deactivated, for example) should abandon instead: the child is
+        detached and killed on a daemon thread, so the pipes are still drained
+        and the child cannot keep running unnoticed.
+        """
+        self._timer.stop()
+        self._failedStart = False
+        self._crashed = False
+
+        process, self._process = self._process, None
+        if process is not None:
+            thread = threading.Thread(
+                target=process.close,
+                name="streaming-process-abandon", daemon=True)
+            thread.start()
 
     def write(self, data: bytes):
         process = self._process

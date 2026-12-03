@@ -248,3 +248,14 @@ class TestActionRunnerRun(TestBase):
 
         self.assertIsNone(runner._runner.process)
         self.assertEqual(done, [])
+
+    def testEmptyCommandFinishesWithFailure(self):
+        runner = ActionRunner()
+        done = []
+        runner.finished.connect(done.append)
+
+        runner.run("")
+
+        self.wait(5000, lambda: not done)
+        self.assertEqual(done, [-1])
+        self.assertIsNotNone(runner._runner.startError)

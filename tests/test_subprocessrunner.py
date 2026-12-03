@@ -327,6 +327,21 @@ class TestStreamingProcess(unittest.TestCase):
         proc.close()
         self.assertLess(time.monotonic() - started, 5.0)
 
+    def testDetectsCrashedExitCodes(self):
+        proc = StreamingProcess(["unused"])
+        crashCode = 0xC0000005 if os.name == "nt" else -9
+        normalCode = 3
+
+        proc._proc = _FakeProc(crashCode)
+        self.assertTrue(proc.crashed)
+
+        proc._proc = _FakeProc(normalCode)
+        self.assertFalse(proc.crashed)
+
+        proc._killed = True
+        proc._proc = _FakeProc(crashCode)
+        self.assertFalse(proc.crashed, "our own kill is not a crash")
+
     def _readPid(self, proc):
         data = b""
         deadline = time.monotonic() + 10
@@ -345,6 +360,14 @@ class TestStreamingProcess(unittest.TestCase):
                 return True
             time.sleep(0.1)
         return not processExists(pid)
+
+
+class _FakeProc:
+    def __init__(self, code):
+        self.returncode = code
+
+    def poll(self):
+        return self.returncode
 
 
 TREE_CODE = (
