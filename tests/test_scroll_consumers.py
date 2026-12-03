@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from PySide6.QtCore import QPointF
+from PySide6.QtCore import QPointF, QRect
 
 from qgitc.blameline import BlameLine
 from qgitc.blamesourceviewer import BlameSourceViewer
@@ -95,3 +95,88 @@ class TestPixelScrollConsumers(TestBase):
         self.assertEqual(rect.top(), self.viewer._blockModel.lineTop(2))
         # the stale lineNo * lineHeight arithmetic would land one row early
         self.assertNotEqual(rect.top(), 2 * self.lineH)
+
+    def testPanelPaintsRowItHasNoTextFor(self):
+        # appendLines can run ahead of appendBlameLines; the panel still
+        # numbers every row the code view shows instead of crashing
+        self.viewer.appendLines([b"tail"])
+        self.processEvents()
+        self.assertEqual(self.viewer.textLineCount(), 31)
+        self.assertEqual(self.panel.textLineCount(), 30)
+
+        image = self.panel.viewport().grab().toImage()
+        self.assertTrue(image.isNull() or image.width() > 0)
+
+    def testPanelNumbersFollowTallLines(self):
+        # the code view paints a wrapped line over several rows: the
+        # number of the next line has to move down with it instead of
+        # staying on the uniform lineHeight grid
+        self.viewer.clear()
+        longText = " ".join("word%02d" % i for i in range(200))
+        self.viewer.beginReading()
+        self.viewer.appendLines([b"short", longText.encode(), b"after"])
+        self.viewer.endReading()
+
+        line = self.viewer.textLineAt(1)
+        line.setWrap(True)
+        self.viewer.initTextLine(line, 1)
+        self.processEvents()
+        self.assertGreater(self.viewer.lineHeightOf(1), self.lineH)
+
+        rect = self.panel.lineNumberRect(2)
+        self.assertEqual(rect.top(), self.viewer.lineTop(2))
+        self.assertNotEqual(rect.top(), 2 * self.lineH)
+        self.assertEqual(rect.height(), self.viewer.lineHeightOf(2))
+
+    def testPanelHeightTracksViewport(self):
+        # a viewport that grows without the widget resizing (scrollbar
+        # hidden) used to leave the panel too short to number the last
+        # visible rows
+        self.viewer.resize(800, 420)
+        self.processEvents()
+        expected = self.viewer.viewport().height() + self.viewer._margin * 2
+        self.assertEqual(self.panel.height(), expected)
+
+        self.viewer.resize(800, 560)
+        self.processEvents()
+        expected = self.viewer.viewport().height() + self.viewer._margin * 2
+        self.assertEqual(self.panel.height(), expected)
+
+    def testPanelViewportFollowsThePanel(self):
+        # SourceViewer's event filter used to eat the panel's resize event,
+        # so the panel's own viewport kept the height it had when the window
+        # was last big: paint requests stopped at that old bottom edge and
+        # every row below it lost its number
+        self.viewer.resize(800, 300)
+        self.processEvents()
+        small = self.panel.viewport().height()
+
+        self.viewer.resize(800, 600)
+        self.processEvents()
+        self.assertGreater(self.panel.viewport().height(), small + 200)
+        self.assertLessEqual(self.panel.viewport().height(),
+                             self.panel.height())
+
+    def testEmptyDocumentPaintsWithoutNumbers(self):
+        # an empty blame (firstVisibleLine() == -1) must not be turned
+        # into a paint of line -1, which used to wrap around to the last
+        # line and paint a stale number
+        self.viewer.clear()
+        self.processEvents()
+        self.assertEqual(self.viewer.textLineCount(), 0)
+        self.assertEqual(self.viewer.firstVisibleLine(), -1)
+        self.assertEqual(self.panel._rowGeometry(QRect(0, 0, 800, 400)),
+                         (0, 0, 0))
+        image = self.panel.viewport().grab().toImage()
+        self.assertTrue(image.isNull() or image.width() > 0)
+
+    def testPanelContentStartsOnTheCodeRow(self):
+        # the panel keeps its own viewport a few pixels inside the widget;
+        # placing the widget by its edges left the whole gutter 1px above
+        # the code rows
+        self.viewer._updatePanelGeo()
+        self.processEvents()
+        self.assertEqual(
+            self.panel.y() + self.panel.viewport().geometry().top(),
+            self.viewer.viewport().geometry().top())
+

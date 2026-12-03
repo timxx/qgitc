@@ -705,6 +705,18 @@ class TextViewer(QAbstractScrollArea):
         y = pos.y() + 0
         return QPoint(x, y)
 
+    def lineTop(self, lineNo):
+        """Pixel offset of a logical line's top in content coordinates."""
+        return self._blockModel.lineTop(lineNo)
+
+    def lineHeightOf(self, lineNo):
+        """Painted height of a logical line, including wrapped rows."""
+        return self._blockModel.lineHeight(lineNo)
+
+    def lineAtPos(self, pos):
+        """Logical line covering a content-coordinate pixel offset."""
+        return self._blockModel.lineAt(pos)
+
     @property
     def lineHeight(self):
         return self._lineHeight

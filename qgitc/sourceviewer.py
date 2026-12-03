@@ -33,6 +33,11 @@ class SourceViewer(TextViewer):
         self.verticalScrollBar().valueChanged.connect(
             self._onVScrollBarValueChanged)
 
+        # the viewport changes height without the widget resizing whenever
+        # a scrollbar shows or hides; a panel left at the old height stops
+        # numbering the rows below its bottom edge
+        self.viewport().installEventFilter(self)
+
         settings = QApplication.instance().settings()
         settings.tabSizeChanged.connect(self.delayUpdateSettings)
         settings.showWhitespaceChanged.connect(self.delayUpdateSettings)
@@ -88,8 +93,14 @@ class SourceViewer(TextViewer):
             width = self._panel.width()
             self.setViewportMargins(
                 width + 1, self._margin, self._margin, self._margin)
+
+            # the panel paints inside its own viewport, which sits a few
+            # pixels below the widget top; align that viewport with the
+            # code viewport so a row lands on the same pixel in both
+            panelTop = (self.viewport().geometry().top() -
+                        self._panel.viewport().geometry().top())
             self._panel.setGeometry(rc.left() + 1,
-                                    rc.top() + 1,
+                                    panelTop,
                                     width,
                                     self.viewport().height() + self._margin * 2)
 
@@ -110,11 +121,20 @@ class SourceViewer(TextViewer):
         super().resizeEvent(event)
 
     def eventFilter(self, obj, event):
-        if not self._blockEventFilter and \
-                obj == self._panel and \
-                event.type() == QEvent.Resize:
-            self._updatePanelGeo()
-            return True
+        if not self._blockEventFilter:
+            if obj == self._panel and event.type() == QEvent.Resize:
+                # the panel paints inside its own scroll-area viewport, and
+                # that viewport is laid out by the resize event itself: eat
+                # the event and the viewport keeps the size it had when the
+                # window was last big, so paint requests stop at its old
+                # bottom edge and the rows below it lose their number
+                self._updatePanelGeo()
+                return False
+            if obj == self.viewport() and event.type() == QEvent.Resize:
+                # the panel geometry has to follow the viewport even when
+                # the widget itself keeps its size
+                self._updatePanelGeo()
+                return False
 
         return super().eventFilter(obj, event)
 

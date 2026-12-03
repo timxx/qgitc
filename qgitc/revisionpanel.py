@@ -87,6 +87,26 @@ class RevisionPanel(TextViewer):
     def firstVisibleLine(self):
         return self._viewer.firstVisibleLine()
 
+    def _rowGeometry(self, clipRect):
+        # the gutter mirrors the code view row for row, so it takes its
+        # row window from the same line geometry: only the viewer knows
+        # the painted height of a line (wrapped rows, fallback-font CJK
+        # rows, folded blocks) while the panel only knows a uniform
+        # line height. Deriving the window from the clip rect keeps a
+        # partial repaint consistent with a full one.
+        viewer = self._viewer
+        scrollValue = viewer.verticalScrollBar().value()
+        count = viewer.textLineCount()
+        if count == 0:
+            return 0, 0, 0
+
+        startLine = viewer.lineAtPos(scrollValue + max(0, clipRect.top()))
+        endLine = viewer.lineAtPos(scrollValue + max(0, clipRect.bottom())) + 1
+        startLine = max(0, min(startLine, count - 1))
+        endLine = max(startLine, min(endLine, count))
+        y = viewer.lineTop(startLine) - scrollValue
+        return startLine, endLine, y
+
     def textRowForPos(self, pos):
         # the panel mirrors the main viewer line for line: reuse its
         # geometry so clicks land on the same logical line it paints
@@ -203,6 +223,20 @@ class RevisionPanel(TextViewer):
                            rev.oldLineNo, self._viewer.repoDir)
         ApplicationBase.instance().postEvent(ApplicationBase.instance(), event)
 
+    def _numberX(self):
+        digitCount = max(3, len(str(self._viewer.textLineCount())))
+        return self.width() - digitCount * self._digitWidth - self._space * 2
+
+    def lineNumberRect(self, lineNo, y=None):
+        """Band the code view paints the line in, in panel coordinates."""
+        x = self._numberX()
+        if y is None:
+            y = (self._viewer.lineTop(lineNo) -
+                 self._viewer.verticalScrollBar().value())
+        height = self._viewer.lineHeightOf(lineNo)
+        return QRect(x + self._space, y,
+                     self.width() - self._space * 2 - x, height)
+
     def paintEvent(self, event):
         painter = QPainter(self.viewport())
 
@@ -210,48 +244,50 @@ class RevisionPanel(TextViewer):
         painter.setClipRect(eventRect)
         painter.setFont(self._font)
 
-        y = int(self._viewer.contentOffset().y())
         width = self.width()
         margin = self.textMargins()
 
         colorSchema = ApplicationBase.instance().colorSchema()
 
-        textLineCount = self.textLineCount()
-        digitCount = max(3, len(str(textLineCount)))
-        x = width - digitCount * self._digitWidth - self._space * 2
+        x = self._numberX()
         oldPen = painter.pen()
         painter.setPen(colorSchema.Splitter)
-        painter.drawLine(x, y, x, self.height())
+        painter.drawLine(x, int(self._viewer.contentOffset().y()),
+                         x, self.height())
         painter.setPen(oldPen)
 
         maxLineWidth = x - self._space - margin
+        startLine, endLine, y = self._rowGeometry(eventRect)
 
-        if not self.hasTextLines():
-            return
+        for i in range(startLine, endLine):
+            # the code view paints this line inside this band: take its
+            # height so the number cannot drift away from the code, and
+            # skip the rows it folds away
+            height = self._viewer.lineHeightOf(i)
+            if height <= 0:
+                continue
 
-        startLine = self.firstVisibleLine()
-        ascent = QFontMetrics(self._font).ascent()
-
-        for i in range(startLine, textLineCount):
             line = self.textLineAt(i)
+            if line is not None:
+                # the panel can run a line behind the viewer (appendLines
+                # may get ahead of appendBlameLines), but that row still
+                # gets its number
+                lineClipRect = QRectF(0, y, maxLineWidth, height)
+                painter.save()
+                painter.setClipRect(lineClipRect)
 
-            lineClipRect = QRectF(0, y, maxLineWidth, self._viewer.lineHeight)
-            painter.save()
-            painter.setClipRect(lineClipRect)
+                self._drawActiveRev(painter, i, 0, y)
+                line.draw(painter, QPointF(0, y))
 
-            self._drawActiveRev(painter, i, 0, y)
-            line.draw(painter, QPointF(0, y))
+                painter.restore()
 
-            painter.restore()
-
-            lineNumber = str(i + 1)
-            rect = QRect(x + self._space, y, width -
-                         self._space * 2 - x, self._viewer.lineHeight)
+            rect = self.lineNumberRect(i, y)
             painter.setPen(colorSchema.LineNumber)
-            painter.drawText(rect, Qt.AlignRight | Qt.AlignVCenter, lineNumber)
+            painter.drawText(rect, Qt.AlignRight | Qt.AlignVCenter,
+                             str(i + 1))
             painter.setPen(oldPen)
 
-            y += self._viewer.lineHeight
+            y += height
             if y > self.height():
                 break
 
