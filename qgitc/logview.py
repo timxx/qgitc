@@ -1479,7 +1479,11 @@ class LogView(QAbstractScrollArea, CommitSource):
         self.findFinished.emit(state)
 
     def __onLogsAvailable(self, logs):
-        if self._isCompositeMode():
+        # The worker chooses its mode when the fetch starts, while
+        # _isCompositeMode() reads the live global submodule list. A composite
+        # batch can therefore arrive after that list was cleared; the payload
+        # shape is authoritative so a tuple never becomes two rows in data.
+        if isinstance(logs, tuple) or self._isCompositeMode():
             self.__onCompositeLogsAvailable(logs)
         else:
             self.__onNormalLogsAvailable(logs)

@@ -153,3 +153,18 @@ class TestLogsFetcherBackpressure(TestBase):
 
         self.assertTrue(self._worker._awaitingConsumer,
                         "batches from a replaced worker must be dropped")
+
+
+class TestLogsFetcherSubmodules(unittest.TestCase):
+    """The fetch mode is decided when the worker starts, so the fetcher must
+    own the submodule list it was handed."""
+
+    def testSetSubmodulesSnapshotsCallerList(self):
+        fetcher = LogsFetcher()
+        submodules = ["sub"]
+        fetcher.setSubmodules(submodules)
+
+        # ApplicationBase._updateSubmodules() clears the shared list in place.
+        submodules.clear()
+
+        self.assertEqual(["sub"], fetcher._submodules)

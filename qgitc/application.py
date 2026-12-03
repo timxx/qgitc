@@ -619,7 +619,8 @@ class Application(ApplicationBase):
         return self._manager
 
     def _updateSubmodules(self):
-        self._submodules.clear()
+        # Rebind instead of clear(): a running fetch may still hold this list.
+        self._submodules = []
         if not Git.available() or not Git.REPO_DIR:
             return
 

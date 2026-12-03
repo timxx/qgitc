@@ -359,6 +359,20 @@ class TestLogViewCompositeMerge(TestBase):
 
         self.assertEqual(-1, self._logView.currentIndex())
 
+    def testCompositeBatchArrivingAfterModeTurnsOffKeepsRows(self):
+        """The worker decides its mode when the fetch starts, so a
+        (allLogs, insertPositions) batch can arrive after the global submodule
+        list was cleared and _isCompositeMode() turned False. The batch shape
+        must win, otherwise the tuple itself becomes two rows in data."""
+        self._logView._isCompositeMode = lambda: False
+        c2 = self._commit("b", 0)
+        c1 = self._commit("a", 10)
+
+        self._logView._LogView__onLogsAvailable(([c2, c1], [0]))
+
+        self.assertEqual([c2.sha1, c1.sha1],
+                         [row.sha1 for row in self._logView.data])
+
     # ------------------------------------------------------------------
     #  Local change rows stay pinned on top
     # ------------------------------------------------------------------

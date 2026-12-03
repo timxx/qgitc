@@ -30,7 +30,10 @@ class LogsFetcher(QObject):
         self._pendingWorkers: dict = {}  # thread → worker, keeps ref alive until thread.finished
 
     def setSubmodules(self, submodules: List[str]):
-        self._submodules = submodules
+        # Snapshot the list: the application clears its shared submodule list
+        # in place when the repository changes, and a running fetch must keep
+        # the mode it was started with.
+        self._submodules = list(submodules) if submodules else []
 
     def fetch(self, *args, branchDir=None):
         self.cancel()
