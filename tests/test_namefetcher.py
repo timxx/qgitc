@@ -25,7 +25,7 @@ class TestNameFetcher(TestBase):
         fetcher = NameFetcher()
         fetcher.dataAvailable.connect(_updateNames)
         fetcher.fetch("foo.py")
-        self.wait(1000, lambda: fetcher._process is not None)
+        self.wait(1000, lambda: fetcher.process is not None)
 
         self.assertEqual(len(sha1Names), 2)
 

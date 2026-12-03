@@ -14,9 +14,9 @@ class DataFetcher(QObject):
     fetchFinished = Signal(int)
 
     # Fetchers whose owner runs an event loop (the GUI thread) start their own
-    # pump timer in fetch(); fetchers that are driven by a worker's pump loop
-    # (see logsfetcherqprocessworker) set this to False and are pumped from
-    # there.
+    # pump timer in QtStreamingProcess.start(); fetchers driven by a worker's
+    # pump loop (see logsfetcherqprocessworker) set this to False and are
+    # pumped from there.
     autoPump = True
 
     def __init__(self, parent=None):
@@ -85,7 +85,7 @@ class DataFetcher(QObject):
         self.cancel()
         self.reset()
 
-        git_args = self.makeArgs(args)
+        gitArgs = self.makeArgs(args)
         cwd = self._cwd if self._cwd else Git.REPO_DIR
 
         env = os.environ.copy()
@@ -102,7 +102,7 @@ class DataFetcher(QObject):
             logger.warning("Failed to start git: %s", error)
             return
 
-        if not self._runner.start([gitBin] + git_args, cwd=cwd, env=env):
+        if not self._runner.start([gitBin] + gitArgs, cwd=cwd, env=env):
             logger.warning("Failed to start git: %s", self._runner.startError)
 
     def pump(self, timeout: float = 0.0) -> bool:
@@ -118,19 +118,24 @@ class DataFetcher(QObject):
         return self._runner.pump(timeout)
 
     def deactivate(self):
-        """Mark the fetcher inactive without waiting for the process to stop.
+        """Mark the fetcher inactive without blocking on the child process.
 
-        Use this from the GUI thread to avoid blocking; use cancel() when you
-        need the process fully stopped before proceeding. A running child is
-        closed lazily on the next fetch() call.
+        The child is detached and stopped on a background thread, so its pipes
+        are still drained and it cannot keep running unnoticed.  cancel() does
+        the same but also logs the cancellation.
         """
-        self._runner.stop()
+        self._runner.abandon()
         self._active = False
         self._dataChunk = None
 
     def cancel(self):
+        """Stop the fetcher's child without blocking the caller.
+
+        The child is terminated on a background thread; callers that need it
+        gone synchronously must wait for the process themselves.
+        """
         hadProcess = self._runner.process is not None
-        self._runner.cancel()
+        self._runner.abandon()
         if hadProcess:
             logger.info("Cancel git process")
 
