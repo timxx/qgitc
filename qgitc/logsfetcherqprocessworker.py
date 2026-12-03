@@ -201,9 +201,9 @@ class LogsFetcherQProcessWorker(LogsFetcherWorkerBase):
         self._quitEventLoopRequested.connect(
             self._quitEventLoop, Qt.QueuedConnection)
 
-        # The fetchers are Qt-free subprocesses (see DataFetcher) and nothing
-        # delivers their output through Qt signals, so this timer pumps them
-        # while the worker's event loop runs.
+        # The fetchers run Qt-free child processes (see DataFetcher); this
+        # timer only pumps them while the worker's event loop runs. Their data
+        # is still delivered through the usual fetcher signals.
         self._pumpTimer = QTimer(self)
         self._pumpTimer.setSingleShot(True)
         self._pumpTimer.timeout.connect(self._pumpFetchers)
@@ -400,7 +400,7 @@ class LogsFetcherQProcessWorker(LogsFetcherWorkerBase):
 
         # Start local-changes fetchers first (they are fast: git status),
         # then log fetchers (they are slow: git log). Both run concurrently,
-        # but local changes get priority for the limited QProcess slots so
+        # but local changes get priority for the limited fetcher slots so
         # they appear at the top of the list as early as possible.
         if self.needLocalChanges():
             for submodule in submodules:
@@ -526,11 +526,11 @@ class LogsFetcherQProcessWorker(LogsFetcherWorkerBase):
         """Drop references to all fetchers so they are destroyed.
 
         Must be called from the GUI thread after the worker thread has
-        stopped. Destroying the fetchers (and their QProcess children) in
-        the worker thread deadlocks: the worker would hold the Python GIL
-        while acquiring Qt object locks that the GUI thread may hold while
-        waiting for the GIL (e.g. inside QMetaObject::activate delivering a
-        signal to a Python slot).
+        stopped. Destroying the fetchers in the worker thread deadlocks: the
+        worker would hold the Python GIL while acquiring Qt object locks that
+        the GUI thread may hold while waiting for the GIL (e.g. inside
+        QMetaObject::activate delivering a signal to a Python slot). Their
+        Qt-free children are stopped by cancel() before this point.
         """
         self._finishedFetchers.clear()
         # same reasoning for the event loops run() retired (see

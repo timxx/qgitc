@@ -21,8 +21,8 @@ class FindSubmoduleThread(QThread):
         # nothing in this worker thread creates, starts or destroys a Qt
         # object: QProcess::start() holds the Python GIL while PySide does not
         # release it, and ~QObject needs the GIL while holding a Qt lock, which
-        # deadlocks against the GUI thread. Keep the runner on the instance so
-        # run() does not rely on garbage collection inside this thread.
+        # deadlocks against the GUI thread. The attribute also backs
+        # releaseProcessors(), which callers use to drop the child explicitly.
         self._process = None
 
     def setRepoDir(self, repoDir):
