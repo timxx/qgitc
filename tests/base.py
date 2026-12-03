@@ -117,6 +117,17 @@ def createRepo(dir, url="https://foo.com/bar/test.git"):
     Git.commit("Add test.py", repoDir=dir, date=date)
 
 
+def createEmptyRepo(dir):
+    """Create a repository with no commit yet (unborn HEAD)."""
+    if not os.path.exists(dir):
+        os.makedirs(dir)
+
+    Git.checkOutput(["init", "-bmain"], repoDir=dir)
+    Git.checkOutput(["config", "--local", "user.name", "foo"], repoDir=dir)
+    Git.checkOutput(["config", "--local", "user.email",
+                    "foo@bar.com"], repoDir=dir)
+
+
 def addSubmoduleRepo(dir, submoduleDir, subdir):
     Git.checkOutput(["-c", "protocol.file.allow=always",
                     "submodule", "add", submoduleDir, subdir], repoDir=dir)

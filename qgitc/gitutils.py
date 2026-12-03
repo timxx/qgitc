@@ -233,6 +233,8 @@ class Git():
     LUC_SHA1 = "0000000000000000000000000000000000000000"
     # local changes checked
     LCC_SHA1 = "0000000000000000000000000000000000000001"
+    # the empty tree, used as the diff base before the first commit
+    EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
     VERSION_MAJOR = 0
     VERSION_MINOR = 0
@@ -347,6 +349,21 @@ class Git():
         return data.decode("utf-8").rstrip('\n')
 
     @staticmethod
+    def headTree(repoDir=None):
+        """Return what the index should be diffed against.
+
+        A repository without any commit has no HEAD yet, so the empty tree
+        stands in for it. Otherwise the staged diff of a new repository fails
+        with ``fatal: ambiguous argument 'HEAD'``.
+        """
+        data = Git.checkOutput(
+            ["rev-parse", "--verify", "--quiet", "HEAD"], repoDir=repoDir)
+        if data:
+            return data.decode("utf-8").strip()
+
+        return Git.EMPTY_TREE
+
+    @staticmethod
     def branches():
         args = ["branch", "-a"]
         data = Git.checkOutput(args, pumpEvents=True)
@@ -404,7 +421,7 @@ class Git():
     @staticmethod
     def commitRawDiff(sha1, files=None, gitArgs=None, repoDir=None):
         if sha1 == Git.LCC_SHA1:
-            args = ["diff-index", "--cached", "HEAD"]
+            args = ["diff-index", "--cached", Git.headTree(repoDir)]
         elif sha1 == Git.LUC_SHA1:
             args = ["diff-files"]
         else:

@@ -213,7 +213,8 @@ class DiffFetcher(DataFetcher):
         git_args = ["-c", "core.quotePath=false"]
 
         if sha1 == Git.LCC_SHA1:
-            git_args.extend(["diff-index", "--cached", "HEAD"])
+            git_args.extend(["diff-index", "--cached",
+                             Git.headTree(self.cwd)])
         elif sha1 == Git.LUC_SHA1:
             git_args.extend(["diff-files"])
         elif sha1 == None:  # untracked files

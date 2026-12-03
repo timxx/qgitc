@@ -1,7 +1,8 @@
 import os
+import shutil
 
-from qgitc.gitutils import Git
-from tests.base import TestBase
+from qgitc.gitutils import Git, GitProcess
+from tests.base import TemporaryDirectory, TestBase, createEmptyRepo
 
 
 class TestGitUtils(TestBase):
@@ -234,3 +235,38 @@ class TestGitUtils(TestBase):
         self.assertIn("a.txt", filesToRestore)
         self.assertNotIn("b.txt", filesToRestore)
         self.assertEqual(len(filesToRestore), 1)
+
+
+class TestGitUtilsEmptyRepo(TestBase):
+    """Diff of the index before the repository has its first commit."""
+
+    def doCreateRepo(self):
+        self.gitDir = TemporaryDirectory()
+        self.submoduleDir = None
+        os.chdir(self.gitDir.name)
+        GitProcess.GIT_BIN = shutil.which("git")
+        createEmptyRepo(self.gitDir.name)
+
+    def testHeadTreeWithoutCommit(self):
+        self.assertEqual(Git.headTree(self.gitDir.name), Git.EMPTY_TREE)
+
+        with open("a.txt", "w", encoding="utf-8") as f:
+            f.write("hello\n")
+        self.assertIsNone(Git.addFiles(None, ["a.txt"]))
+        Git.commit("Initial commit", repoDir=self.gitDir.name)
+
+        self.assertEqual(Git.headTree(self.gitDir.name), Git.revHead())
+
+    def testRawDiffWithoutCommit(self):
+        with open("a.txt", "w", encoding="utf-8") as f:
+            f.write("hello\n")
+        self.assertIsNone(Git.addFiles(None, ["a.txt"]))
+
+        diff = Git.commitRawDiff(Git.LCC_SHA1, ["a.txt"],
+                                 repoDir=self.gitDir.name)
+        self.assertIsNotNone(diff)
+
+        lines = diff.decode("utf-8").splitlines()
+        self.assertIn("diff --git a/a.txt b/a.txt", lines)
+        self.assertIn("+hello", lines)
+
