@@ -42,8 +42,13 @@ class TestCommitWindow(TestBase):
         self.wait(10000, self.window._statusFetcher.isRunning)
         self.wait(10000, self.window._infoFetcher.isRunning)
         self.wait(10000, self.window._submoduleExecutor.isRunning)
-
         self.wait(50)
+        # A fetch started by a queued submodule-available signal can still
+        # turn tbRefresh off after the checks above. Wait for the button to
+        # be enabled again instead of relying on a fixed sleep, whose 50 ms
+        # only matched a local `git status` round trip and let the files
+        # model stay empty on slower CI runners.
+        self.wait(10000, lambda: not self.window.ui.tbRefresh.isEnabled())
 
     def testRepoChanged(self):
         self.waitForLoaded()
@@ -1355,6 +1360,9 @@ class TestHideUntrackedFiles(TestBase):
         self.wait(10000, self.window._infoFetcher.isRunning)
         self.wait(10000, self.window._submoduleExecutor.isRunning)
         self.wait(50)
+        # See TestCommitWindow.waitForLoaded(): a queued fetch can still
+        # disable tbRefresh after the checks above.
+        self.wait(10000, lambda: not self.window.ui.tbRefresh.isEnabled())
 
     def testIgnoredUntrackedFilesSet(self):
         """Test _ignoredUntrackedFilesSet returns proper set of hidden files"""

@@ -211,6 +211,13 @@ class SubmoduleExecutor(QObject):
         return self._thread is not None and self._thread.isRunning()
 
     def onFinished(self):
+        # cancel() detaches a thread that already exited but whose queued
+        # finished() is still pending. If a new thread was submitted in the
+        # meantime, that late signal must not clear the new _thread: doing so
+        # makes isRunning() report False while the new fetch is still running.
+        if self.sender() is not self._thread:
+            return
+
         self._thread = None
         self.finished.emit()
 

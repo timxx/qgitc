@@ -95,6 +95,13 @@ class StatusFetcher(SubmoduleExecutor):
         self._delayedTask.extend(submodules)
 
     def onFinished(self):
+        # Same rule as SubmoduleExecutor.onFinished(): a late finished() from
+        # a thread that was already detached must not complete the fetch that
+        # replaced it, or CommitWindow re-enables its reload button while the
+        # status is still being fetched.
+        if self.sender() is not self._thread:
+            return
+
         self._thread = None
         if self._delayedTask:
             self.fetch(self._delayedTask)

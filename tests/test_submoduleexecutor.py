@@ -7,6 +7,7 @@ from unittest.mock import patch
 from PySide6.QtTest import QSignalSpy
 
 from qgitc.cancelevent import CancelEvent
+from qgitc.statusfetcher import StatusFetcher
 from qgitc.submoduleexecutor import SubmoduleExecutor
 from tests.base import TestBase
 
@@ -244,3 +245,73 @@ class TestSubmoduleExecutorCancelReentrancy(TestBase):
         executor.cancel(True)
         self.assertEqual(executor._threads, [])
         self.processEvents()
+
+
+class TestStaleFinished(TestBase):
+    """Regression tests for finished() deliveries racing a new submission.
+
+    cancel() detaches a thread that already exited but whose queued
+    finished() is still pending. That signal used to clear the _thread of
+    the fetch submitted right after it, so isRunning() reported False
+    while that fetch was still running; CommitWindow then re-enabled its
+    reload button too early and waitForLoaded() in the tests returned
+    before the files model was populated.
+    """
+
+    def doCreateRepo(self):
+        pass
+
+    def _sleepAction(self, submodule, data, cancelEvent: CancelEvent):
+        time.sleep(0.3)
+
+    def testStaleFinishedDoesNotClearNewExecutorThread(self):
+        executor = SubmoduleExecutor()
+        executor.submit(None, lambda *args: None)
+        staleThread = executor._thread
+        # let the thread exit without delivering its queued finished()
+        self.assertTrue(staleThread.wait(5000))
+        self.assertIs(executor._thread, staleThread)
+
+        spy = QSignalSpy(executor.finished)
+        executor.submit(None, self._sleepAction)
+        currentThread = executor._thread
+        self.assertIsNot(currentThread, staleThread)
+
+        # deliver the stale finished() while the new thread is running
+        self.processEvents()
+
+        try:
+            self.assertTrue(executor.isRunning())
+            self.assertIs(executor._thread, currentThread)
+            self.assertEqual(spy.count(), 0)
+
+            self.wait(10000, lambda: spy.count() == 0)
+            self.assertEqual(spy.count(), 1)
+            self.assertIsNone(executor._thread)
+        finally:
+            executor.cancel(True)
+
+    def testStaleFinishedDoesNotClearNewFetcherThread(self):
+        fetcher = StatusFetcher()
+        fetcher.submit(None, lambda *args: (None, None))
+        staleThread = fetcher._thread
+        self.assertTrue(staleThread.wait(5000))
+        self.assertIs(fetcher._thread, staleThread)
+
+        spy = QSignalSpy(fetcher.finished)
+        fetcher.submit(None, self._sleepAction)
+        currentThread = fetcher._thread
+        self.assertIsNot(currentThread, staleThread)
+
+        self.processEvents()
+
+        try:
+            self.assertTrue(fetcher.isRunning())
+            self.assertIs(fetcher._thread, currentThread)
+            self.assertEqual(spy.count(), 0)
+
+            self.wait(10000, lambda: spy.count() == 0)
+            self.assertEqual(spy.count(), 1)
+            self.assertIsNone(fetcher._thread)
+        finally:
+            fetcher.cancel(True)
