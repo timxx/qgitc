@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
+import ast
 import pathlib
-import re
 import unittest
 
 # QProcess::start() does not release the Python GIL on PySide6 while it waits
@@ -9,7 +9,25 @@ import unittest
 # and then needs the GIL deadlocks against it.  qgitc runs every git command
 # through qgitc.subprocessrunner instead; QProcess.startDetached() is still
 # fine because it never waits for the child.
-_QPROCESS_CONSTRUCTION = re.compile(r"\bQProcess\s*\(")
+_ALLOWED_ATTRIBUTES = {"startDetached"}
+
+
+class _QProcessVisitor(ast.NodeVisitor):
+
+    def __init__(self):
+        self.offenders = []
+
+    def visit_Call(self, node):
+        func = node.func
+        if isinstance(func, ast.Name) and func.id == "QProcess":
+            self.offenders.append(node.lineno)
+        elif isinstance(func, ast.Attribute) and \
+                isinstance(func.value, ast.Name) and \
+                func.value.id == "QProcess" and \
+                func.attr not in _ALLOWED_ATTRIBUTES:
+            self.offenders.append(node.lineno)
+        else:
+            self.generic_visit(node)
 
 
 class TestNoQProcess(unittest.TestCase):
@@ -18,12 +36,11 @@ class TestNoQProcess(unittest.TestCase):
         root = pathlib.Path(__file__).resolve().parent.parent / "qgitc"
         offenders = []
         for path in sorted(root.rglob("*.py")):
-            text = path.read_text(encoding="utf-8", errors="replace")
-            for lineno, line in enumerate(text.splitlines(), 1):
-                if line.lstrip().startswith("#"):
-                    continue
-                if _QPROCESS_CONSTRUCTION.search(line):
-                    rel = path.relative_to(root).as_posix()
-                    offenders.append(f"{rel}:{lineno}: {line.strip()}")
+            tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"),
+                             filename=str(path))
+            visitor = _QProcessVisitor()
+            visitor.visit(tree)
+            rel = path.relative_to(root).as_posix()
+            offenders.extend(f"{rel}:{lineno}" for lineno in visitor.offenders)
 
         self.assertEqual([], offenders)
