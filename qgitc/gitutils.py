@@ -109,9 +109,7 @@ class QGitProcess():
     def isCrashed(self):
         if self._killed:
             return True
-        code = self._process.poll()
-        # A negative code means the child died from a signal.
-        return code is not None and code < 0
+        return self._process.crashed
 
     def communicate(self):
         if self._startError is not None:
@@ -245,17 +243,17 @@ class Git():
         return GitProcess.GIT_BIN is not None
 
     @staticmethod
-    def run(args, text=None, repoDir=None, useQProcess=False):
+    def run(args, text=None, repoDir=None, pumpEvents=False):
         # Both runners are Qt-free subprocesses now.  The flag only selects the
         # one that keeps the UI responsive: QGitProcess processes events while
         # it waits on git, which is what the windows in the GUI thread need.
-        if useQProcess:
+        if pumpEvents:
             return QGitProcess(repoDir or Git.REPO_DIR, args, text)
         return GitProcess(repoDir or Git.REPO_DIR, args, text)
 
     @staticmethod
-    def checkOutput(args, text=None, repoDir=None, reportError=False, useQProcess=False) -> Union[bytes, str, None]:
-        process = Git.run(args, text, repoDir, useQProcess)
+    def checkOutput(args, text=None, repoDir=None, reportError=False, pumpEvents=False) -> Union[bytes, str, None]:
+        process = Git.run(args, text, repoDir, pumpEvents)
         data, error = process.communicate()
         if process.returncode != 0:
             if reportError:
@@ -323,7 +321,7 @@ class Git():
     @staticmethod
     def refs():
         args = ["show-ref", "-d"]
-        data = Git.checkOutput(args, useQProcess=True)
+        data = Git.checkOutput(args, pumpEvents=True)
         if not data:
             return None
         lines = data.decode("utf-8").split('\n')
@@ -342,7 +340,7 @@ class Git():
     @staticmethod
     def revHead():
         args = ["rev-parse", "HEAD"]
-        data = Git.checkOutput(args, useQProcess=True)
+        data = Git.checkOutput(args, pumpEvents=True)
         if not data:
             return None
 
@@ -351,7 +349,7 @@ class Git():
     @staticmethod
     def branches():
         args = ["branch", "-a"]
-        data = Git.checkOutput(args, useQProcess=True)
+        data = Git.checkOutput(args, pumpEvents=True)
         if not data:
             return None
 
@@ -395,7 +393,7 @@ class Git():
     def commitSubject(sha1, repoDir=None):
         args = ["show", "-s", "--pretty=format:%s", sha1]
         data = Git.checkOutput(args, repoDir=repoDir,
-                               useQProcess=False, reportError=True)
+                               pumpEvents=False, reportError=True)
 
         return data
 
@@ -560,7 +558,7 @@ class Git():
             return Git.REPO_DIR
 
         args = ["worktree", "list"]
-        data = Git.checkOutput(args, repoDir=repoDir, useQProcess=True)
+        data = Git.checkOutput(args, repoDir=repoDir, pumpEvents=True)
         if not data:
             return ""
 
@@ -947,7 +945,7 @@ class Git():
     def initGit(gitBin: str):
         GitProcess.GIT_BIN = gitBin
 
-        version: bytes = Git.checkOutput(["version"], useQProcess=True)
+        version: bytes = Git.checkOutput(["version"], pumpEvents=True)
         if not version:
             return
 
