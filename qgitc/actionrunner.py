@@ -4,10 +4,10 @@ import os
 import shlex
 from typing import Union
 
-from PySide6.QtCore import QObject, QTimer, Signal
+from PySide6.QtCore import QObject, Signal
 
 from qgitc.common import logger
-from qgitc.subprocessrunner import StreamingProcess
+from qgitc.qtstreamingprocess import QtStreamingProcess
 
 
 class ActionRunner(QObject):
@@ -24,18 +24,17 @@ class ActionRunner(QObject):
     stdoutAvailable = Signal(bytes)
     stderrAvailable = Signal(bytes)
 
-    _PUMP_INTERVAL_MS = 20
-
     def __init__(self, separator=b'\n', parent=None):
         super().__init__(parent)
-        self._process = None
+        # Pump often enough that a chatty command keeps the UI ticking without
+        # spending a whole frame in poll().
+        self._runner = QtStreamingProcess(self, interval=20)
+        self._runner.dataAvailable.connect(self._emitStdout)
+        self._runner.errorAvailable.connect(self._emitStderr)
+        self._runner.finished.connect(self._onProcessFinished)
         self._stdoutChunk = None
         self._stderrChunk = None
         self._separator = separator
-        self._startError = None
-        self._timer = QTimer(self)
-        self._timer.setSingleShot(True)
-        self._timer.timeout.connect(self._pump)
         self.exitCode = 0
 
     def _emitStdout(self, data: bytes):
@@ -76,28 +75,8 @@ class ActionRunner(QObject):
         if data:
             self.stderrAvailable.emit(data)
 
-    def _pump(self):
-        if self._process is None:
-            return
-
-        if self._startError is not None:
-            logger.warning("Failed to start action process: %s", self._startError)
-            self._startError = None
-            self._process = None
-            self.exitCode = -1
-            self.finished.emit(-1)
-            return
-
-        stdout, stderr, done = self._process.pump(0.0)
-        self._emitStdout(stdout)
-        self._emitStderr(stderr)
-
-        if not done:
-            self._timer.start(self._PUMP_INTERVAL_MS)
-            return
-
-        self._process.close()
-        self.onRunFinished(self._process.poll())
+    def _onProcessFinished(self, exitCode):
+        self.onRunFinished(exitCode)
 
     def onRunFinished(self, exitCode):
         if self._stdoutChunk:
@@ -105,7 +84,6 @@ class ActionRunner(QObject):
         if self._stderrChunk:
             self.stderrAvailable.emit(self._stderrChunk)
 
-        self._process = None
         self._stdoutChunk = None
         self._stderrChunk = None
         if exitCode is None:
@@ -114,15 +92,11 @@ class ActionRunner(QObject):
         self.finished.emit(exitCode)
 
     def cancel(self):
-        self._timer.stop()
-
-        if self._process:
-            self._process.kill()
-            self._process.close(terminateTimeout=0.0)
+        if self._runner.running:
+            self._runner.kill()
             logger.warning("Kill action process")
-            self._process = None
 
-        self._startError = None
+        self._runner.cancel()
         self._stdoutChunk = None
         self._stderrChunk = None
         self.exitCode = 0
@@ -144,14 +118,8 @@ class ActionRunner(QObject):
             args = self._splitCommand(args)
         args = list(args)
 
-        self._process = StreamingProcess(args, cwd=cwd, stdin=True)
-        try:
-            self._process.start()
-        except OSError as e:
-            self._startError = e
-            # Finish asynchronously: the caller is usually still setting up
-            # its event loop when run() returns.
-            self._timer.start(0)
-            return
-
-        self._timer.start(0)
+        # The start failure is reported asynchronously by the runner: the
+        # caller is usually still setting up its event loop when run() returns.
+        if not self._runner.start(args, cwd=cwd, stdin=True):
+            logger.warning("Failed to start action process: %s",
+                           self._runner.startError)

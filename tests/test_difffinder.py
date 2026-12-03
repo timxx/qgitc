@@ -84,7 +84,7 @@ class TestFindWorker(TestBase):
         param = FindParameter(range(0, len(sha1s)), "Hello",
                               FindField.AddOrDel, FIND_EXTACT)
 
-        with patch("qgitc.difffinder.StreamingProcess", _RecordingProcess):
+        with patch("qgitc.qtstreamingprocess.StreamingProcess", _RecordingProcess):
             worker.find(sha1s, param)
             self.wait(5000, lambda: spyFinished.count() == 0)
 

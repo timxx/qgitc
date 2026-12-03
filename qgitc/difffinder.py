@@ -21,38 +21,19 @@ from qgitc.common import (
     toSubmodulePath,
 )
 from qgitc.gitutils import Git, GitProcess
-from qgitc.subprocessrunner import StreamingProcess
+from qgitc.qtstreamingprocess import QtStreamingProcess
 
 
-class FindWorker(QObject):
+class FindWorker(QtStreamingProcess):
 
     resultAvailable = Signal(list)
-    finished = Signal(int)
-
-    # The GUI thread drives git while the search runs. The output is a list of
-    # sha1s, so a short interval keeps the UI responsive without spinning.
-    PUMP_INTERVAL_MS = 20
 
     def __init__(self, submodule: str, parent=None):
         super().__init__(parent)
         self._submodule = submodule
-        self._process: StreamingProcess = None
         self._result = []
         self._dataFragment = None
-        self._failedStart = False
-        self._timer = QTimer(self)
-        self._timer.setSingleShot(True)
-        self._timer.setInterval(self.PUMP_INTERVAL_MS)
-        self._timer.timeout.connect(self._pump)
-
-    def cancel(self):
-        self._timer.stop()
-        self._failedStart = False
-
-        process = self._process
-        self._process = None
-        if process is not None:
-            process.close()
+        self.dataAvailable.connect(self._parseData)
 
     def find(self, sha1s: List[str], param: FindParameter, filterPath: List[str] = None):
         assert len(sha1s) > 0
@@ -86,48 +67,16 @@ class FindWorker(QObject):
         # QProcess::start() holds the Python GIL on PySide6 while it waits for
         # a Qt lock, so the GUI thread must not use it either (see
         # qgitc.subprocessrunner): drive a plain child process instead.
-        self._failedStart = False
-        self._process = StreamingProcess(
-            [GitProcess.GIT_BIN] + args, cwd=cwd, stdin=True)
-        try:
-            self._process.start()
-        except OSError as e:
-            # A failed start must still finish the search, otherwise the finder
-            # stays in DiffFinder._finders forever.
-            logger.warning("Failed to start git diff-tree: %s", e)
-            self._process = None
-            self._failedStart = True
-            self._timer.start(0)
+        if not self.start([GitProcess.GIT_BIN] + args, cwd=cwd, stdin=True):
+            # A failed start still finishes the search through the runner,
+            # otherwise the finder stays in DiffFinder._finders forever.
+            logger.warning("Failed to start git diff-tree: %s", self.startError)
             return
 
         # write() only queues the list, a writer thread feeds git, so a child
         # that is still busy with the previous commit cannot block us here.
-        data = "\n".join(sha1s).encode("utf-8") + b"\n"
-        self._process.write(data)
-        self._process.closeStdin()
-
-        self._timer.start(0)
-
-    def _pump(self):
-        process = self._process
-        if process is None:
-            if self._failedStart:
-                self._failedStart = False
-                self.finished.emit(-1)
-            return
-
-        stdout, _stderr, done = process.pump(0.0)
-        if stdout:
-            self._parseData(stdout)
-
-        if not done:
-            self._timer.start(self.PUMP_INTERVAL_MS)
-            return
-
-        code = process.poll()
-        self._process = None
-        process.close()
-        self.finished.emit(code if code is not None else -1)
+        self.write("\n".join(sha1s).encode("utf-8") + b"\n")
+        self.closeStdin()
 
     def _parseData(self, data: bytes):
         if self._dataFragment:

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from PySide6.QtTest import QSignalSpy
 
@@ -16,40 +16,6 @@ from qgitc.resolver.handlers.mergetool import (
 from qgitc.resolver.models import ResolveContext
 from qgitc.resolver.services import ResolveServices
 from tests.base import TestBase
-
-
-class _FakeProcess:
-
-    def __init__(self, stdout: bytes = b"", stderr: bytes = b"",
-                 done: bool = False, exitCode: int = 0):
-        self._stdout = stdout
-        self._stderr = stderr
-        self._done = done
-        self._exitCode = exitCode
-        self.killed = False
-        self.closed = False
-        self.writes = []
-
-    def pump(self, timeout=0.0):
-        data, self._stdout = self._stdout, b""
-        err, self._stderr = self._stderr, b""
-        return data, err, self._done
-
-    def finish(self, exitCode=0):
-        self._done = True
-        self._exitCode = exitCode
-
-    def poll(self):
-        return self._exitCode
-
-    def write(self, data):
-        self.writes.append(data)
-
-    def kill(self):
-        self.killed = True
-
-    def close(self, terminateTimeout=0.1):
-        self.closed = True
 
 
 class _FakeManager:
@@ -80,6 +46,10 @@ class TestGitMergetoolHandler(TestBase):
             path="a.cpp",
             mergetoolName=mergetoolName,
         )
+        # The handler only needs these two for the tests that feed output by
+        # hand; a real run would go through the started child instead.
+        handler._runner.write = MagicMock()
+        handler._runner.kill = MagicMock()
         return handler, ctx, services
 
     def test_recognizes_output_of_a_missing_merge_tool(self):
@@ -105,7 +75,7 @@ class TestGitMergetoolHandler(TestBase):
     def test_launch_names_the_merge_tool(self):
         handler, ctx, services = self._start(mergetoolName="kdiff3")
 
-        with patch("qgitc.resolver.handlers.mergetool.StreamingProcess") as mockProcess:
+        with patch("qgitc.qtstreamingprocess.StreamingProcess") as mockProcess:
             handler.start(ctx, services)
             mockProcess.return_value.start.assert_called_once()
 
@@ -117,7 +87,7 @@ class TestGitMergetoolHandler(TestBase):
         handler, ctx, services = self._start(mergetoolName=None)
         spy = QSignalSpy(handler.finished)
 
-        with patch("qgitc.resolver.handlers.mergetool.StreamingProcess") as mockProcess:
+        with patch("qgitc.qtstreamingprocess.StreamingProcess") as mockProcess:
             handler.start(ctx, services)
             mockProcess.return_value.start.assert_not_called()
 
@@ -130,7 +100,6 @@ class TestGitMergetoolHandler(TestBase):
 
     def test_missing_tool_output_is_reported_as_unconfigured(self):
         handler, ctx, services = self._start()
-        handler._process = _FakeProcess()
         handler._stdout += b"Normal merge conflict for 'a.cpp':\n"
         handler._stderr += b"The merge tool kdiff3 is not available as 'kdiff3.exe'\n"
         spy = QSignalSpy(handler.finished)
@@ -146,18 +115,15 @@ class TestGitMergetoolHandler(TestBase):
 
     def test_guess_prompt_aborts_instead_of_hanging(self):
         handler, ctx, services = self._start()
-        process = _FakeProcess(
-            stdout=b"Hit return to start merge resolution tool (vimdiff): ")
-        handler._process = process
         spy = QSignalSpy(handler.finished)
 
-        handler._pump()
-        self.assertTrue(process.killed)
+        handler._onStdout(
+            b"Hit return to start merge resolution tool (vimdiff): ")
+        self.assertTrue(handler._runner.kill.called)
         # Never answer the prompt: a guessed tool is not a configured one.
-        self.assertEqual([], process.writes)
+        self.assertEqual(0, handler._runner.write.call_count)
 
-        process.finish(1)
-        handler._pump()
+        handler._onFinished(1)
 
         self.assertEqual(1, spy.count())
         handled, outcome = spy.at(0)
@@ -166,7 +132,6 @@ class TestGitMergetoolHandler(TestBase):
 
     def test_plain_failure_keeps_git_error_message(self):
         handler, ctx, services = self._start()
-        handler._process = _FakeProcess()
         handler._stderr += b"merge of a.cpp failed\n"
         spy = QSignalSpy(handler.finished)
 
@@ -180,35 +145,38 @@ class TestGitMergetoolHandler(TestBase):
         self.assertNotEqual(ResolveFailureReason.NO_MERGETOOL,
                             (outcome.details or {}).get("reason"))
 
-    def test_pump_forwards_output_and_reports_success(self):
+    def test_output_and_success_report_resolved(self):
         handler, ctx, services = self._start()
         handler._ctx = ctx
         handler._services = services
-        process = _FakeProcess(stdout=b"Resolved a.cpp\n", done=True)
-        handler._process = process
         spy = QSignalSpy(handler.finished)
 
-        handler._pump()
-        self.assertEqual(1, spy.count())
+        handler._onStdout(b"Resolved a.cpp\n")
+        self.assertEqual(b"Resolved a.cpp\n", bytes(handler._stdout))
 
-        self.assertTrue(process.closed)
-        self.assertIsNone(handler._process)
+        handler._onFinished(0)
+
+        self.assertEqual(1, spy.count())
         handled, outcome = spy.at(0)
         self.assertEqual(ResolveOutcomeStatus.RESOLVED, outcome.status)
+
+    def test_continue_prompt_is_answered_with_no(self):
+        handler, ctx, services = self._start()
+
+        handler._onStdout(b"Continue merging other unresolved paths [y/n]?")
+
+        handler._runner.write.assert_called_once_with(b"n\n")
 
     def test_failed_start_reports_failure(self):
         handler, ctx, services = self._start()
         spy = QSignalSpy(handler.finished)
 
-        with patch("qgitc.resolver.handlers.mergetool.StreamingProcess") as mockProcess:
+        with patch("qgitc.qtstreamingprocess.StreamingProcess") as mockProcess:
             mockProcess.return_value.start.side_effect = OSError("no such tool")
             handler.start(ctx, services)
-            # The failure is reported from the next pump, not synchronously.
-            self.assertEqual(0, spy.count())
-
-        handler._pump()
 
         self.assertEqual(1, spy.count())
         handled, outcome = spy.at(0)
         self.assertTrue(handled)
         self.assertEqual(ResolveOutcomeStatus.FAILED, outcome.status)
+        self.assertIn("Failed to start", outcome.message)

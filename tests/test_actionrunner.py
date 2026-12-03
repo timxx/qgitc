@@ -2,74 +2,116 @@
 
 import sys
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 from qgitc.actionrunner import ActionRunner
 from tests.base import TestBase
 
 
+class _FakeProcess:
+    """Stand-in for StreamingProcess feeding canned chunks to the runner."""
+
+    instances = []
+
+    def __init__(self, args, cwd=None, env=None, stdin=False):
+        self.args = list(args)
+        self.cwd = cwd
+        self.stdin = stdin
+        self.chunks = []
+        self.pollCode = 0
+        self.killed = False
+        self.closed = False
+        type(self).instances.append(self)
+
+    def start(self):
+        return self
+
+    def pump(self, timeout=0.0):
+        if self.chunks:
+            return self.chunks.pop(0)
+        return b"", b"", True
+
+    def poll(self):
+        return self.pollCode
+
+    def close(self):
+        self.closed = True
+
+    def kill(self):
+        self.killed = True
+
+    def write(self, data):
+        self.written = data
+
+    def closeStdin(self):
+        self.stdinClosed = True
+
+
 class TestActionRunner(unittest.TestCase):
     def setUp(self):
+        _FakeProcess.instances = []
         self.runner = ActionRunner()
-        self.runner._timer = MagicMock()
-        self.stdoutSpy = MagicMock()
-        self.stderrSpy = MagicMock()
-        self.finishedSpy = MagicMock()
+        self.stdoutSpy = unittest.mock.MagicMock()
+        self.stderrSpy = unittest.mock.MagicMock()
+        self.finishedSpy = unittest.mock.MagicMock()
         self.runner.stdoutAvailable.connect(self.stdoutSpy)
         self.runner.stderrAvailable.connect(self.stderrSpy)
         self.runner.finished.connect(self.finishedSpy)
 
+    def tearDown(self):
+        # The runner owns a QTimer; this case has no QApplication, so stop it
+        # before the interpreter tears the event dispatcher down.
+        self.runner.cancel()
+
+    def _fakeProcess(self):
+        return _FakeProcess.instances[-1]
+
     @patch('qgitc.actionrunner.logger')
+    @patch('qgitc.qtstreamingprocess.StreamingProcess', _FakeProcess)
     def testCancelRunningProcess(self, mock_logger):
-        mock_process = MagicMock()
-        self.runner._process = mock_process
+        self.runner.run(["sleep", "30"])
         self.runner._stdoutChunk = b'some'
         self.runner._stderrChunk = b'err'
         self.runner.exitCode = 123
 
         self.runner.cancel()
 
-        self.assertIsNone(self.runner._process)
+        self.assertIsNone(self.runner._runner.process)
         self.assertIsNone(self.runner._stdoutChunk)
         self.assertIsNone(self.runner._stderrChunk)
         self.assertEqual(self.runner.exitCode, 0)
-        mock_process.kill.assert_called_once()
-        mock_process.close.assert_called_once()
+        self.assertTrue(self._fakeProcess().killed)
         mock_logger.warning.assert_called_once_with("Kill action process")
 
     def testCancelNoProcess(self):
-        self.runner._process = None
         self.runner._stdoutChunk = b'data'
         self.runner._stderrChunk = b'data'
         self.runner.exitCode = 42
 
         self.runner.cancel()
 
-        self.assertIsNone(self.runner._process)
+        self.assertIsNone(self.runner._runner.process)
         self.assertIsNone(self.runner._stdoutChunk)
         self.assertIsNone(self.runner._stderrChunk)
         self.assertEqual(self.runner.exitCode, 0)
 
-    @patch('qgitc.actionrunner.StreamingProcess')
-    def testRunCommand(self, mock_runner):
-        mock_runner.return_value.start.return_value = mock_runner.return_value
-
+    @patch('qgitc.qtstreamingprocess.StreamingProcess', _FakeProcess)
+    def testRunCommand(self):
         self.runner.run("echo hello", "/tmp")
 
-        mock_runner.assert_called_once_with(["echo", "hello"], cwd="/tmp",
-                                            stdin=True)
-        self.assertIs(self.runner._process, mock_runner.return_value)
-        self.runner._timer.start.assert_called_once_with(0)
+        process = self._fakeProcess()
+        self.assertEqual(process.args, ["echo", "hello"])
+        self.assertEqual(process.cwd, "/tmp")
+        self.assertIs(process.stdin, True)
+        self.assertIs(self.runner._runner.process, process)
 
-    @patch('qgitc.actionrunner.StreamingProcess')
-    def testRunArgs(self, mock_runner):
-        mock_runner.return_value.start.return_value = mock_runner.return_value
-
+    @patch('qgitc.qtstreamingprocess.StreamingProcess', _FakeProcess)
+    def testRunArgs(self):
         self.runner.run(["ls", "-l"], "/tmp")
 
-        mock_runner.assert_called_once_with(["ls", "-l"], cwd="/tmp",
-                                            stdin=True)
-        self.assertIs(self.runner._process, mock_runner.return_value)
+        process = self._fakeProcess()
+        self.assertEqual(process.args, ["ls", "-l"])
+        self.assertEqual(process.cwd, "/tmp")
 
     def testQuotedCommandWithSpaces(self):
         command = '"C:\\Program Files\\pre-commit.exe" --all-files'
@@ -80,42 +122,42 @@ class TestActionRunner(unittest.TestCase):
         self.assertTrue(parts[0].startswith("C:"))
         self.assertTrue(parts[0].endswith("pre-commit.exe"))
 
-    @patch('qgitc.actionrunner.StreamingProcess')
-    def testFailedStartFinishesWithError(self, mock_runner):
-        mock_runner.return_value.start.side_effect = FileNotFoundError("nope")
-
-        self.runner.run(["no-such-command"])
+    @patch('qgitc.actionrunner.logger')
+    def testFailedStartFinishesWithError(self, mock_logger):
+        with patch('qgitc.qtstreamingprocess.StreamingProcess') as mockProcess:
+            mockProcess.return_value.start.side_effect = FileNotFoundError("nope")
+            self.runner.run(["no-such-command"])
 
         # Not emitted from run(): the caller sets up its loop afterwards.
         self.finishedSpy.assert_not_called()
 
-        self.runner._pump()
+        self.runner._runner.pump()
 
         self.finishedSpy.assert_called_once_with(-1)
-        self.assertIsNone(self.runner._process)
+        self.assertIsNone(self.runner._runner.process)
         self.assertEqual(self.runner.exitCode, -1)
+        mock_logger.warning.assert_called_once()
 
+    @patch('qgitc.qtstreamingprocess.StreamingProcess', _FakeProcess)
     def testPumpStreamsOutputAndFinishes(self):
-        mock_process = MagicMock()
-        mock_process.pump.side_effect = [
+        self.runner.run(["cmd"])
+        process = self._fakeProcess()
+        process.chunks = [
             (b'line1\nline2\npart', b'warn\n', False),
             (b'ial', b'', True),
         ]
-        mock_process.poll.return_value = 0
-        self.runner._process = mock_process
 
-        self.runner._pump()
+        self.runner._runner.pump()
         self.stdoutSpy.assert_called_once_with(b'line1\nline2\n')
         self.stderrSpy.assert_called_once_with(b'warn\n')
-        self.runner._timer.start.assert_called_with(20)
         self.finishedSpy.assert_not_called()
 
-        self.runner._pump()
+        self.runner._runner.pump()
         self.stderrSpy.assert_called_once_with(b'warn\n')
         self.assertEqual(self.stdoutSpy.call_args_list[-1],
                          unittest.mock.call(b'partial'))
         self.finishedSpy.assert_called_once_with(0)
-        self.assertIsNone(self.runner._process)
+        self.assertIsNone(self.runner._runner.process)
 
     def testEmitStdoutSeparator(self):
         self.runner._stdoutChunk = b'prev'
@@ -152,13 +194,11 @@ class TestActionRunner(unittest.TestCase):
     def testFinishedWithChunks(self):
         self.runner._stdoutChunk = b'leftover'
         self.runner._stderrChunk = b'errleft'
-        self.runner._process = MagicMock()
 
         self.runner.onRunFinished(5)
 
         self.stdoutSpy.assert_called_once_with(b'leftover')
         self.stderrSpy.assert_called_once_with(b'errleft')
-        self.assertIsNone(self.runner._process)
         self.assertEqual(self.runner.exitCode, 5)
         self.finishedSpy.assert_called_once_with(5)
 
@@ -201,10 +241,10 @@ class TestActionRunnerRun(TestBase):
         runner.finished.connect(done.append)
 
         runner.run([sys.executable, "-c", "import time; time.sleep(30)"])
-        self.wait(5000, lambda: runner._process is None)
-        self.assertIsNotNone(runner._process)
+        self.wait(5000, lambda: runner._runner.process is None)
+        self.assertIsNotNone(runner._runner.process)
 
         runner.cancel()
 
-        self.assertIsNone(runner._process)
+        self.assertIsNone(runner._runner.process)
         self.assertEqual(done, [])

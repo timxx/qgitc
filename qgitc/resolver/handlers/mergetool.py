@@ -5,9 +5,11 @@ from __future__ import annotations
 import os
 from typing import Optional
 
-from PySide6.QtCore import QObject, QTimer
+from PySide6.QtCore import QObject
 
+from qgitc.common import logger
 from qgitc.gitutils import GitProcess
+from qgitc.qtstreamingprocess import QtStreamingProcess
 from qgitc.resolver.enums import (
     ResolveEventKind,
     ResolveFailureReason,
@@ -23,7 +25,6 @@ from qgitc.resolver.models import (
     ResolvePrompt,
 )
 from qgitc.resolver.services import ResolveServices
-from qgitc.subprocessrunner import StreamingProcess
 
 # Output git mergetool writes when it cannot use a merge tool for this
 # repository. It then waits on stdin for an answer that never comes, which is
@@ -51,21 +52,18 @@ def isNoUsableMergetoolOutput(text: str) -> bool:
 
 class GitMergetoolHandler(ResolveHandler):
 
-    # How long a single pump may block; git mergetool prints a prompt and then
-    # waits for an answer, so the handler has to come back to the event loop.
-    _PUMP_INTERVAL_MS = 50
-
     def __init__(self, parent: Optional[QObject] = None):
         super().__init__(parent)
         self._ctx: Optional[ResolveContext] = None
         self._services: ResolveServices = None
-        self._process: Optional[StreamingProcess] = None
         self._stdout = bytearray()
         self._stderr = bytearray()
-        self._startError: Optional[OSError] = None
-        self._timer = QTimer(self)
-        self._timer.setSingleShot(True)
-        self._timer.timeout.connect(self._pump)
+        # git mergetool prints a prompt and then waits for an answer, so poll
+        # often enough to see it without making the window feel sluggish.
+        self._runner = QtStreamingProcess(self, interval=50)
+        self._runner.dataAvailable.connect(self._onStdout)
+        self._runner.errorAvailable.connect(self._onStderr)
+        self._runner.finished.connect(self._onFinished)
         self._promptId = 1
         self._awaitingPrompt = False
         self._pendingPrompt: Optional[ResolvePrompt] = None
@@ -79,11 +77,7 @@ class GitMergetoolHandler(ResolveHandler):
         self._start()
 
     def cancel(self):
-        self._timer.stop()
-        if self._process is not None:
-            self._process.kill()
-            self._process.close(terminateTimeout=0.0)
-            self._process = None
+        self._runner.cancel()
 
     def _emit(self, ev: ResolveEvent):
         self._services.manager.emitEvent(ev)
@@ -110,7 +104,7 @@ class GitMergetoolHandler(ResolveHandler):
             return
         if self._pendingPrompt.promptId != promptId:
             return
-        if self._process is None:
+        if not self._runner.running:
             return
 
         kind = self._pendingPrompt.kind
@@ -118,11 +112,11 @@ class GitMergetoolHandler(ResolveHandler):
 
         # Deleted conflict options: 'c'/'m'/'d'/'a'
         if kind == ResolvePromptKind.DELETED_CONFLICT_CHOICE:
-            self._process.write((ch + "\n").encode("utf-8"))
+            self._runner.write((ch + "\n").encode("utf-8"))
         elif kind == ResolvePromptKind.SYMLINK_CONFLICT_CHOICE:
-            self._process.write((ch + "\n").encode("utf-8"))
+            self._runner.write((ch + "\n").encode("utf-8"))
         else:
-            self._process.write((ch + "\n").encode("utf-8"))
+            self._runner.write((ch + "\n").encode("utf-8"))
 
         self._awaitingPrompt = False
         self._pendingPrompt = None
@@ -153,52 +147,27 @@ class GitMergetoolHandler(ResolveHandler):
                 ctx.mergetoolName),
             method=ResolveMethod.MERGETOOL))
 
-        self._process = StreamingProcess(
-            [GitProcess.GIT_BIN] + args, cwd=ctx.repoDir, env=env, stdin=True)
-        try:
-            self._process.start()
-        except OSError as e:
-            # Report asynchronously, like a QProcess start failure used to be.
-            self._startError = e
-            self._timer.start(0)
-            return
-
-        self._timer.start(0)
-
-    def _pump(self):
-        process = self._process
-        if process is None:
-            return
-
-        if self._startError is not None:
-            self._startError = None
-            self._process = None
+        if not self._runner.start([GitProcess.GIT_BIN] + args,
+                                  cwd=ctx.repoDir, env=env, stdin=True):
+            logger.warning("Failed to start git mergetool: %s",
+                           self._runner.startError)
             self._emitOutcome(True, ResolveOutcome(
                 status=ResolveOutcomeStatus.FAILED,
                 message=self.tr("Failed to start the merge tool"),
             ))
-            return
 
-        stdout, stderr, done = process.pump(0.0)
-        self._stdout += stdout
-        self._stderr += stderr
-        self._onStdout(stdout)
-
-        if not done:
-            self._timer.start(self._PUMP_INTERVAL_MS)
-            return
-
-        exitCode = process.poll()
-        process.close()
-        self._onFinished(exitCode)
+    def _onStderr(self, data: bytes):
+        self._stderr += data
 
     def _onStdout(self, data: bytes):
-        if self._process is None or not data:
+        if not data:
             return
+
+        self._stdout += data
 
         # Auto-answer: do not continue other unresolved paths.
         if b"Continue merging other unresolved paths [y/n]?" in data:
-            self._process.write(b"n\n")
+            self._runner.write(b"n\n")
             return
 
         if b"Deleted merge conflict for" in data:
@@ -247,7 +216,7 @@ class GitMergetoolHandler(ResolveHandler):
 
         if b"Was the merge successful [y/n]?" in data:
             # Keep current behavior.
-            self._process.write(b"n\n")
+            self._runner.write(b"n\n")
             return
 
         text = data.decode("utf-8", errors="replace")
@@ -255,7 +224,7 @@ class GitMergetoolHandler(ResolveHandler):
             # There is no merge tool to run: rather than answering git's prompt
             # about a guessed tool, stop the process and report the real problem.
             self._noMergetool = True
-            self._process.kill()
+            self._runner.kill()
             return
 
         if b"?" in data:
@@ -267,7 +236,6 @@ class GitMergetoolHandler(ResolveHandler):
             self._emitOutcome(True, self._noMergetoolOutcome())
             return
 
-        self._process = None
         stdout = bytes(self._stdout).decode("utf-8", errors="replace")
         err = bytes(self._stderr).decode("utf-8", errors="replace")
 

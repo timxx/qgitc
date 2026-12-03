@@ -2,16 +2,11 @@
 
 import os
 
-from PySide6.QtCore import QObject, QTimer, Signal
+from PySide6.QtCore import QObject, Signal
 
 from qgitc.common import logger
 from qgitc.gitutils import Git, GitProcess
-from qgitc.subprocessrunner import StreamingProcess
-
-# How often a GUI-thread fetcher drains its child. Diff and blame output is
-# appended to a view as it arrives, so a short interval keeps it smooth without
-# spinning the event loop.
-_PUMP_INTERVAL_MS = 10
+from qgitc.qtstreamingprocess import QtStreamingProcess
 
 
 class DataFetcher(QObject):
@@ -26,19 +21,23 @@ class DataFetcher(QObject):
 
     def __init__(self, parent=None):
         super(DataFetcher, self).__init__(parent)
-        self._process: StreamingProcess = None
+        # Diff and blame output is appended to a view as it arrives, so drain
+        # the child often enough to keep that smooth.
+        self._runner = QtStreamingProcess(
+            self, interval=10, autoPump=self.autoPump)
+        self._runner.dataAvailable.connect(self._appendData)
+        self._runner.errorAvailable.connect(self._appendError)
+        self._runner.finished.connect(self._onFinished)
         self._dataChunk = None
         self._separator = b'\n'
         self._errorData = b''
         self._cwd = None
         self._exitCode = 0
         self._active = False
-        self._startError = None
-        self._pumpTimer = None
 
     @property
     def process(self):
-        return self._process if self._active else None
+        return self._runner.process if self._active else None
 
     @property
     def dataChunk(self):
@@ -92,58 +91,31 @@ class DataFetcher(QObject):
         env = os.environ.copy()
         env["LANGUAGE"] = "en_US"
 
-        self._startError = None
         self._active = True
 
         gitBin = GitProcess.GIT_BIN
         if not gitBin:
-            self._startError = FileNotFoundError("git executable not found")
-        else:
-            try:
-                process = StreamingProcess(
-                    [gitBin] + git_args, cwd=cwd, env=env)
-                process.start()
-            except OSError as e:
-                # Reported by the first pump()/timer tick, so a failed start
-                # still finishes the fetch asynchronously.
-                self._startError = e
-            else:
-                self._process = process
+            # Reported by the first pump()/timer tick, so a failed start still
+            # finishes the fetch asynchronously.
+            error = FileNotFoundError("git executable not found")
+            self._runner.failToStart(error)
+            logger.warning("Failed to start git: %s", error)
+            return
 
-        if self.autoPump:
-            self._startPumpTimer()
+        if not self._runner.start([gitBin] + git_args, cwd=cwd, env=env):
+            logger.warning("Failed to start git: %s", self._runner.startError)
 
     def pump(self, timeout: float = 0.0) -> bool:
         """Drain the child and return True while it is still running.
 
-        Must be called from the thread that owns the fetcher. The output is
-        parsed as it arrives, which keeps the streaming behaviour of the
-        QProcess based fetchers.
+        Must be called from the thread that owns the fetcher. Fetchers whose
+        ``autoPump`` is False are driven from the worker loop this way; the
+        output is parsed as it arrives either way.
         """
         if not self._active:
             return False
 
-        if self._startError is not None:
-            error = self._startError
-            self._startError = None
-            logger.warning("Failed to start git: %s", error)
-            self._finishProcess(-1)
-            return False
-
-        if self._process is None:
-            return False
-
-        stdout, stderr, done = self._process.pump(timeout)
-        if stderr:
-            self._errorData += stderr
-        if stdout:
-            self._appendData(stdout)
-
-        if done:
-            self._finishProcess(self._process.poll())
-            return False
-
-        return True
+        return self._runner.pump(timeout)
 
     def deactivate(self):
         """Mark the fetcher inactive without waiting for the process to stop.
@@ -152,22 +124,22 @@ class DataFetcher(QObject):
         need the process fully stopped before proceeding. A running child is
         closed lazily on the next fetch() call.
         """
-        self._stopPumpTimer()
+        self._runner.stop()
         self._active = False
         self._dataChunk = None
 
     def cancel(self):
-        self._stopPumpTimer()
-        self._startError = None
-        self._active = False
-
-        process = self._process
-        self._process = None
-        if process is not None:
+        hadProcess = self._runner.process is not None
+        self._runner.cancel()
+        if hadProcess:
             logger.info("Cancel git process")
-            process.close()
 
+        self._active = False
         self._dataChunk = None
+
+    def _appendError(self, data: bytes):
+        if data:
+            self._errorData += data
 
     def _appendData(self, data: bytes):
         if not data:
@@ -190,34 +162,11 @@ class DataFetcher(QObject):
         if data:
             self.parse(data)
 
-    def _finishProcess(self, exitCode):
-        self._stopPumpTimer()
+    def _onFinished(self, exitCode):
         self._active = False
         if self._dataChunk:
             self.parse(self._dataChunk)
             self._dataChunk = None
 
-        process = self._process
-        self._process = None
-        if process is not None:
-            process.close()
-
         self._exitCode = 0 if exitCode is None else exitCode
         self.fetchFinished.emit(self._exitCode)
-
-    def _startPumpTimer(self):
-        if self._pumpTimer is None:
-            self._pumpTimer = QTimer(self)
-            self._pumpTimer.setSingleShot(True)
-            self._pumpTimer.timeout.connect(self._onPumpTimeout)
-        self._pumpTimer.start(0)
-
-    def _stopPumpTimer(self):
-        if self._pumpTimer is not None:
-            self._pumpTimer.stop()
-
-    def _onPumpTimeout(self):
-        if not self._active:
-            return
-        if self.pump(_PUMP_INTERVAL_MS / 1000.0):
-            self._pumpTimer.start(_PUMP_INTERVAL_MS)

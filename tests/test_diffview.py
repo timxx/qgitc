@@ -10,7 +10,6 @@ from qgitc.applicationbase import ApplicationBase
 from qgitc.common import Commit
 from qgitc.diffutils import DiffType, FileInfo, FileState
 from qgitc.diffview import DiffView, FileListModel
-from qgitc.subprocessrunner import StreamingProcess
 from tests.base import TestBase
 
 
@@ -571,19 +570,20 @@ class TestDiffViewDiffToolPump(TestBase):
         self._view = DiffView()
 
     def tearDown(self):
+        self._view._difftool.cancel()
         self._view.deleteLater()
         super().tearDown()
 
     def _startFakeTool(self, code: str):
-        self._view._difftoolProc = StreamingProcess(
-            [sys.executable, "-c", code], stdin=True)
-        self._view._difftoolProc.start()
+        self._done = []
+        self._view._difftool.finished.connect(self._done.append)
         self._view._difftoolError = bytearray()
+        self.assertTrue(
+            self._view._difftool.start([sys.executable, "-c", code],
+                                       stdin=True))
 
     def _waitForTool(self):
-        pump = getattr(self._view, "_DiffView__pumpDiffTool")
-        pump()
-        self.wait(10000, lambda: self._view._difftoolProc is not None)
+        self.wait(10000, lambda: not self._done)
 
     def testPumpReportsStderrOnFailure(self):
         self._startFakeTool(
@@ -592,7 +592,8 @@ class TestDiffViewDiffToolPump(TestBase):
         with patch("qgitc.diffview.QMessageBox") as box:
             self._waitForTool()
 
-        self.assertIsNone(self._view._difftoolProc)
+        self.assertFalse(self._view._difftool.running)
+        self.assertEqual(self._done, [2])
         box.critical.assert_called_once()
         self.assertIn("boom", box.critical.call_args[0][2])
 
@@ -602,5 +603,6 @@ class TestDiffViewDiffToolPump(TestBase):
         with patch("qgitc.diffview.QMessageBox") as box:
             self._waitForTool()
 
-        self.assertIsNone(self._view._difftoolProc)
+        self.assertFalse(self._view._difftool.running)
+        self.assertEqual(self._done, [0])
         box.critical.assert_not_called()

@@ -76,6 +76,19 @@ class QtStreamingProcess(QObject):
 
         return not self._failedStart
 
+    def failToStart(self, error: OSError):
+        """Report a start failure the runner could not hit itself.
+
+        Used when the caller notices the problem before the child exists (for
+        example a missing git executable); the signal is emitted from the next
+        pump so it matches :meth:`start`'s asynchronous behaviour.
+        """
+        self.cancel()
+        self._startError = error
+        self._failedStart = True
+        if self._autoPump:
+            self._timer.start(0)
+
     def pump(self, timeout: float = 0.0) -> bool:
         """Drain the child once, return True while it is still running."""
         if self._failedStart:
