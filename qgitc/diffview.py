@@ -43,7 +43,13 @@ from qgitc.applicationbase import ApplicationBase
 from qgitc.commitsource import CommitSource
 from qgitc.common import *
 from qgitc.difffetcher import DiffFetcher
-from qgitc.diffutils import DiffType, FileInfo, FileState
+from qgitc.diffutils import (
+    DiffType,
+    FileInfo,
+    FileState,
+    isDirectoryPath,
+    makeUntrackedDirectoryItems,
+)
 from qgitc.gitutils import Git, GitProcess
 from qgitc.patchviewer import PatchViewer
 from qgitc.qtstreamingprocess import QtStreamingProcess
@@ -739,7 +745,7 @@ class DiffView(QWidget):
 
     def __onFetchFinished(self, exitCode):
         # TODO: use multiprocessing maybe is better
-        if self._commitList:
+        while self._commitList:
             commit = self._commitList.pop(0)
             self.fetcher.resetRow(self.viewer.textLineCount())
             if commit.repoDir and commit.repoDir != ".":
@@ -752,6 +758,13 @@ class DiffView(QWidget):
 
             if commit.sha1 is None:
                 # Untracked file: sha1=None triggers git diff --no-index /dev/null
+                if isDirectoryPath(commit.comments):
+                    # Never hand a directory to --no-index: git pairs it with
+                    # /dev/null and fails with "Could not access '<dir>/null'".
+                    # Keep it in the file list and show the path alone
+                    # instead of running git at all.
+                    self.__addUntrackedDirectory(commit.comments)
+                    continue
                 self.fetcher.fetch(None, [commit.comments], self.gitArgs)
             else:
                 self.fetcher.fetch(commit.sha1, self.filterPath, self.gitArgs)
@@ -765,6 +778,20 @@ class DiffView(QWidget):
         if exitCode != 0 and shouldShowGitError(self.fetcher.errorData):
             QMessageBox.critical(self, self.window().windowTitle(),
                                  self.fetcher.errorData.decode("utf-8", "replace"))
+
+    def __addUntrackedDirectory(self, path: str):
+        """List an untracked directory without running git for a diff.
+
+        The entry keeps its place in the file list and its untracked
+        mark, and the section holds the path alone: git has no patch
+        for a directory, and any line we invented would read as the
+        contents of the file or as a header git never produced.
+        Without the fetch there is no bogus "Could not access" error
+        either.
+        """
+        lineItems, fileItems = makeUntrackedDirectoryItems(
+            path, self.viewer.textLineCount())
+        self.__onDiffAvailable(lineItems, fileItems)
 
     def _addUntrackedEntries(self, commit: Commit):
         # Collect untracked files from the top-level commit and all sub-commits.

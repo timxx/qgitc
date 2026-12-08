@@ -53,6 +53,10 @@ from qgitc.commitactiontablemodel import ActionCondition, CommitAction
 from qgitc.commitcontextprovider import CommitContextProvider
 from qgitc.common import dataDirPath, fullRepoDir, logger, pathsEqual, toSubmodulePath
 from qgitc.difffetcher import DiffFetcher
+from qgitc.diffutils import (
+    isDirectoryPath,
+    makeUntrackedDirectoryItems,
+)
 from qgitc.diffview import DiffView
 from qgitc.events import CodeReviewEvent, LocalChangesCommittedEvent, ShowCommitEvent
 from qgitc.filestatus import StatusFileItemDelegate, StatusFileListModel
@@ -490,11 +494,13 @@ class CommitWindow(StateWindow):
         ignoredUntrackedFiles = self._ignoredUntrackedFilesSet()
         hiddenDirs = self._ignoredDirectoriesSet()
         for status, file, oldFile in fileList:
+            # `file` keeps the spelling git used, so compare paths through
+            # normpath; only the display keeps git's separators.
+            normalizedPath = os.path.normpath(file)
             if status[1] == "?":
-                if file in ignoredUntrackedFiles:
+                if normalizedPath in ignoredUntrackedFiles:
                     logger.debug("Ignore untracked file: %s", file)
                     continue
-                normalizedPath = os.path.normpath(file)
                 isHidden = False
                 for hiddenDir in hiddenDirs:
                     if normalizedPath.startswith(hiddenDir + os.sep):
@@ -595,6 +601,20 @@ class CommitWindow(StateWindow):
         self.ui.viewer.beginReading()
         self._curFile = file
         self._curFileStatus = status
+
+        if status == FileStatus.Untracked and isDirectoryPath(file):
+            # Mirror the log window: git cannot diff a directory, and no
+            # content line we invented would be truthful, so the section
+            # carries the path alone.
+            # A previous file's fetch may still be running for this viewer.
+            self._diffFetcher.cancel()
+            self._diffSpinnerDelayTimer.stop()
+            self.ui.spinnerDiff.stop()
+            lineItems, _ = makeUntrackedDirectoryItems(file, 0)
+            self._onDiffAvailable(lineItems, None)
+            self.ui.viewer.endReading()
+            return
+
         self._diffFetcher.fetch(sha1, [file], None)
         self._diffSpinnerDelayTimer.start(1000)
 

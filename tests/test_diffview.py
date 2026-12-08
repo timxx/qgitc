@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Unit tests for DiffView's incremental per-file diff accumulation."""
 
+import os
 import sys
 from unittest.mock import patch
 
@@ -8,9 +9,15 @@ from PySide6.QtCore import Qt
 
 from qgitc.applicationbase import ApplicationBase
 from qgitc.common import Commit
-from qgitc.diffutils import DiffType, FileInfo, FileState
+from qgitc.diffutils import (
+    DiffType,
+    FileInfo,
+    FileState,
+)
 from qgitc.diffview import DiffView, FileListModel
-from tests.base import TestBase
+from qgitc.gitutils import Git
+from qgitc.patchviewer import InfoTextLine
+from tests.base import TestBase, createRepo
 
 
 class TestDiffViewChunkedDiff(TestBase):
@@ -622,3 +629,118 @@ class TestDiffViewDiffToolPump(TestBase):
         box.warning.assert_called_once()
         box.critical.assert_not_called()
         self.assertIn("Failed to start", box.warning.call_args[0][2])
+
+
+class TestDiffViewUntrackedDirectory(TestBase):
+    """`git status` collapses an untracked directory holding another git
+    repository (a copied submodule work tree) into one trailing-slash entry.
+    It must stay listed, but handing it to `git diff --no-index /dev/null`
+    makes git fail with "Could not access '<dir>/null'"."""
+
+    def doCreateRepo(self):
+        super().doCreateRepo()
+        # An untracked directory with its own .git: status reports "?? ksmallteam/"
+        createRepo(os.path.join(self.gitDir.name, "ksmallteam"))
+
+    def setUp(self):
+        super().setUp()
+        self._view = DiffView()
+        self._view.setBranchDir(self.gitDir.name)
+
+    def tearDown(self):
+        self._view.deleteLater()
+        self.processEvents()
+        super().tearDown()
+
+    def _untrackedCommit(self, path):
+        commit = Commit()
+        commit.sha1 = None
+        commit.comments = path
+        commit.repoDir = None
+        return commit
+
+    def _chain(self, commits):
+        self._view._commitList = list(commits)
+        with patch.object(self._view.fetcher, "fetch") as fetch, \
+                patch("qgitc.diffview.QMessageBox") as box:
+            self._view._DiffView__onFetchFinished(0)
+        return fetch, box
+
+    def _renderedFiles(self):
+        return [f for f, _ in self._view.fileListModel._fileList]
+
+    def _viewerTexts(self):
+        viewer = self._view.viewer
+        return [viewer.textLineAt(i).text()
+                for i in range(viewer.textLineCount())]
+
+    def testDirectoryListedButNotFetched(self):
+        fetch, box = self._chain([self._untrackedCommit("ksmallteam/")])
+
+        fetch.assert_not_called()
+        box.critical.assert_not_called()
+        self.assertEqual(["ksmallteam/"], self._renderedFiles())
+        # The path alone: git has no patch for a directory, and any
+        # invented line would read as its contents.
+        self.assertEqual(["ksmallteam/"], self._viewerTexts())
+        self.assertIsInstance(self._view.viewer.textLineAt(0), InfoTextLine)
+
+    def testDirectoryListedButNotFetchedWhenSorting(self):
+        self._view._sortByFile = True
+        fetch, box = self._chain([self._untrackedCommit("ksmallteam/")])
+
+        fetch.assert_not_called()
+        box.critical.assert_not_called()
+        self.assertEqual(["ksmallteam/"], self._renderedFiles())
+        self.assertEqual(["ksmallteam/"], self._viewerTexts())
+
+    def testUntrackedFileAfterDirectoryStillFetched(self):
+        with open(os.path.join(self.gitDir.name, "a.txt"), "w") as f:
+            f.write("a\n")
+
+        fetch, box = self._chain([self._untrackedCommit("ksmallteam/"),
+                                  self._untrackedCommit("a.txt")])
+
+        fetch.assert_called_once_with(None, ["a.txt"], self._view.gitArgs)
+        box.critical.assert_not_called()
+        self.assertEqual(["ksmallteam/"], self._renderedFiles())
+
+
+class TestDiffViewUntrackedDirectoryEndToEnd(TestBase):
+    """Drive the real fetch chain from selecting the LUC row: the untracked
+    directory must be listed and must not make git fail."""
+
+    def doCreateRepo(self):
+        super().doCreateRepo()
+        createRepo(os.path.join(self.gitDir.name, "ksmallteam"))
+        with open(os.path.join(self.gitDir.name, "a.txt"), "w") as f:
+            f.write("a\n")
+
+    def testLocalChangesWithUntrackedDirectory(self):
+        view = DiffView()
+        view.setBranchDir(self.gitDir.name)
+        commit = Commit()
+        commit.sha1 = Git.LUC_SHA1
+        commit.parents = []
+        commit.subCommits = []
+        commit.untrackedFiles = ["ksmallteam/", "a.txt"]
+        done = []
+        view.endFetch.connect(lambda: done.append(1))
+
+        try:
+            with patch("qgitc.diffview.QMessageBox") as box:
+                view._doShowCommit(commit)
+                self.wait(10000, lambda: not done)
+
+            box.critical.assert_not_called()
+            files = [f for f, _ in view.fileListModel._fileList]
+            self.assertIn("ksmallteam/", files)
+            self.assertIn("a.txt", files)
+            row = view.viewer.fileLineForPath("ksmallteam/")
+            self.assertEqual("ksmallteam/", view.viewer.textLineAt(row).text())
+            # Nothing follows the path: no invented patch header, no
+            # prose that would read as the directory's contents.
+            self.assertEqual(row + 1, view.viewer.textLineCount())
+        finally:
+            view.deleteLater()
+            self.processEvents()

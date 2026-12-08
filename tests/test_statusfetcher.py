@@ -4,7 +4,7 @@ from unittest.mock import MagicMock, patch
 
 from qgitc.gitutils import Git
 from qgitc.statusfetcher import _fetchStatusGit
-from tests.base import TestBase
+from tests.base import TestBase, createRepo
 
 
 class TestStatusFetcher(TestBase):
@@ -64,8 +64,23 @@ class TestStatusFetcher(TestBase):
 
         flags, file, oldFile = status[0]
         self.assertEqual(flags, " M")
-        self.assertEqual(file, f"subRepo{os.sep}test.py")
+        self.assertEqual(file, "subRepo/test.py")
         self.assertIsNone(oldFile)
+
+    def testGitStatusKeepsUntrackedDirectorySlash(self):
+        # `git status -uall` collapses a directory holding another git
+        # repository into a single entry, and only the trailing slash
+        # tells it apart from a file.
+        createRepo(os.path.join(self.gitDir.name, "embedded"))
+
+        cancelEvent = MagicMock()
+        cancelEvent.isSet.return_value = False
+
+        submodule, status = _fetchStatusGit(None, cancelEvent)
+
+        self.assertIsNone(submodule)
+        self.assertIn(("??", "embedded/", None), status)
+
 
     def testGitStatusRenamed(self):
         cancelEvent = MagicMock()

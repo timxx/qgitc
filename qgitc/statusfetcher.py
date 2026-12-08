@@ -1,7 +1,5 @@
 # -*- coding: utf-8 -*-
 
-import os
-
 from PySide6.QtCore import Signal
 
 from qgitc.applicationbase import ApplicationBase
@@ -9,6 +7,17 @@ from qgitc.cancelevent import CancelEvent
 from qgitc.common import fullRepoDir, logger
 from qgitc.gitutils import Git
 from qgitc.submoduleexecutor import SubmoduleExecutor
+
+
+def _joinRepoPath(submodule, path: str) -> str:
+    """Prefix a git-reported path with its top-level submodule name."""
+    if not submodule or submodule == '.':
+        return path
+
+    if submodule.endswith('/'):
+        return submodule + path
+
+    return submodule + '/' + path
 
 
 def _fetchStatusGit(submodule, cancelEvent: CancelEvent, showUntrackedFiles=True, showIgnoredFiles=False):
@@ -43,15 +52,16 @@ def _fetchStatusGit(submodule, cancelEvent: CancelEvent, showUntrackedFiles=True
 
         status = line[:2].decode()
         file = line[3:].decode()
-        repoFile = os.path.normpath(os.path.join(
-            submodule, file) if submodule and submodule != '.' else file)
+        # Keep the path as git spelled it: git always separates with '/'
+        # and marks an untracked directory with a trailing '/'. normpath
+        # would drop that mark and mix separators on Windows.
+        repoFile = _joinRepoPath(submodule, file)
 
         oldRepoFile = None
         # rename followed by old name
         if status[0] == 'R' and i < len(lines):
             oldFile = lines[i].decode()
-            oldRepoFile = os.path.normpath(os.path.join(
-                submodule, oldFile) if submodule and submodule != '.' else oldFile)
+            oldRepoFile = _joinRepoPath(submodule, oldFile)
             i += 1
 
         result.append((status, repoFile, oldRepoFile))

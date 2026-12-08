@@ -9,9 +9,11 @@ from PySide6.QtWidgets import QDialog, QMessageBox
 
 from qgitc.aichatwindow import AiChatWidget
 from qgitc.cancelevent import CancelEvent
+from qgitc.commitwindow import FileStatus
 from qgitc.events import CodeReviewEvent, LocalChangesCommittedEvent
 from qgitc.gitutils import Git
 from qgitc.llm import AiModelBase
+from qgitc.patchviewer import InfoTextLine
 from qgitc.windowtype import WindowType
 from tests.base import TemporaryDirectory, TestBase, createRepo
 from tests.mockgithubcopilot import MockGithubCopilot, MockGithubCopilotStep
@@ -1694,3 +1696,60 @@ class TestHideUntrackedFiles(TestBase):
 
             # Clear for next iteration
             settings.setIgnoredUntrackedFiles(self.window._repoName(), [])
+
+
+class TestCommitWindowUntrackedDirectory(TestBase):
+    """Selecting an untracked directory (a copied submodule work tree) must
+    show the path alone, like the log window, instead of running a
+    doomed `git diff --no-index` and showing nothing. The file list
+    row keeps the raw status mark and the trailing slash git uses
+    for a directory."""
+
+    def doCreateRepo(self):
+        super().doCreateRepo()
+        createRepo(os.path.join(self.gitDir.name, "ksmallteam"))
+
+    def setUp(self):
+        super().setUp()
+        self.window = self.app.getWindow(WindowType.CommitWindow)
+        self.window.show()
+        self.processEvents()
+
+    def tearDown(self):
+        self.window.close()
+        self.processEvents()
+        super().tearDown()
+
+
+    def _viewerTexts(self):
+        viewer = self.window.ui.viewer
+        return [viewer.textLineAt(i).text()
+                for i in range(viewer.textLineCount())]
+
+    def testUntrackedDirectoryShowsPathOnly(self):
+        # git reports the directory with a trailing slash; the status
+        # fetcher keeps that spelling, so the row shows it verbatim.
+        self.window._onStatusAvailable(".", [("??", "ksmallteam/", None)])
+        index = self.window._filesModel.index(0, 0)
+        file = index.data(Qt.DisplayRole)
+        self.assertEqual("ksmallteam/", file)
+        self.assertEqual("?", index.data(Qt.DecorationRole))
+
+        with patch.object(self.window._diffFetcher, "fetch") as fetch:
+            self.window._showDiff(file, ".", FileStatus.Untracked)
+            self.processEvents()
+
+        fetch.assert_not_called()
+        self.assertEqual(["ksmallteam/"], self._viewerTexts())
+        self.assertIsInstance(self.window.ui.viewer.textLineAt(0), InfoTextLine)
+
+    def testUntrackedFileIsStillFetched(self):
+        with open(os.path.join(self.gitDir.name, "a.txt"), "w") as f:
+            f.write("a\n")
+
+        spy = QSignalSpy(self.window._diffFetcher.fetchFinished)
+        self.window._showDiff("a.txt", ".", FileStatus.Untracked)
+        self.wait(10000, lambda: spy.count() == 0)
+
+        self.assertTrue(self.window.ui.viewer.textLineCount() > 0)
+        self.assertIn("new file mode", "\n".join(self._viewerTexts()))
