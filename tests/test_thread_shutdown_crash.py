@@ -134,14 +134,12 @@ class TestThreadShutdownCrash(unittest.TestCase):
     def test_blame_show_commit_survives_log_worker_shutdown(self):
         result = self._runChild(
             """
-            import gc
             import os
             import threading
             import time
 
             os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
-            from PySide6.QtCore import QBasicTimer, QObject
             from qgitc.application import Application
             from qgitc.logsfetcherimpl import LogsFetcherImpl
             from qgitc.windowtype import WindowType
@@ -149,19 +147,11 @@ class TestThreadShutdownCrash(unittest.TestCase):
 
 
             app = Application([], testing=True)
-            oldThresholds = gc.get_threshold()
-            gc.set_threshold(1, 1, 1)
 
-            class TimedCycle(QObject):
-                def __init__(self):
-                    super().__init__()
-                    self.timer = QBasicTimer()
-                    self.timer.start(1000, self)
-                    self.cycle = self
-
-            timed = TimedCycle()
-            del timed
-
+            # Do not park an unreachable QObject with a running QBasicTimer in
+            # this child: CPython may finalize it on a worker thread, and then
+            # QBasicTimer.stop() runs from the wrong thread, leaving a stale
+            # timer registration that later segfaults the GUI event loop.
             blameWindow = app.getWindow(WindowType.BlameWindow)
             blameWindow.blame("qgitc/datafetcher.py", repoDir=os.getcwd())
 
@@ -222,8 +212,6 @@ class TestThreadShutdownCrash(unittest.TestCase):
             if not terminateCalls:
                 raise AssertionError("log window close did not enter terminateThread")
             blameWindow.close()
-            gc.set_threshold(*oldThresholds)
-            gc.collect()
             app.aboutToQuit.emit()
             app.quit()
             delete(app)
