@@ -19,6 +19,11 @@ from tests.base import TemporaryDirectory, TestBase, createRepo
 from tests.mockgithubcopilot import MockGithubCopilot, MockGithubCopilotStep
 
 
+def gitPath(path: str) -> str:
+    """Normalize a path the way git reports it, always with '/'."""
+    return path.replace(os.sep, "/")
+
+
 class TestCommitWindow(TestBase):
     def setUp(self):
         super().setUp()
@@ -94,7 +99,7 @@ class TestCommitWindow(TestBase):
             filesModel.data(filesModel.index(0, 0)),
             filesModel.data(filesModel.index(1, 0)),
         }
-        self.assertSetEqual(changes, {"test.txt", subRepoFile})
+        self.assertSetEqual(changes, {"test.txt", gitPath(subRepoFile)})
 
         self.processEvents()
         rc = lvFiles.visualRect(filesModel.index(0, 0))
@@ -743,7 +748,7 @@ class TestCommitWindow(TestBase):
         for row in range(filesModel.rowCount()):
             index = filesModel.index(row, 0)
             fileName = filesModel.data(index)
-            if fileName == subRepoFile:
+            if gitPath(fileName) == gitPath(subRepoFile):
                 lvFiles.setCurrentIndex(index)
                 found = True
                 break
@@ -777,7 +782,7 @@ class TestCommitWindow(TestBase):
             mock_submit.assert_called_once()
             args = mock_submit.call_args[0]
             self.assertIn("subRepo", args[0])  # Submodule
-            self.assertIn(f"subRepo{os.sep}test.py", args[0]["subRepo"])
+            self.assertIn(gitPath(f"subRepo{os.sep}test.py"), args[0]["subRepo"])
 
         self.waitForLoaded()
 

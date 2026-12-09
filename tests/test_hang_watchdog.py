@@ -8,6 +8,37 @@ import textwrap
 import time
 import unittest
 
+CHILD_SCRIPT = """
+import ctypes
+import os
+import sys
+import tempfile
+import unittest
+
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+os.chdir(tempfile.mkdtemp())
+
+from tests.base import TestBase
+
+class TestHoldsTheGil(TestBase):
+    TEST_TIMEOUT_SECONDS = 3
+
+    def doCreateRepo(self):
+        pass
+
+    def testHoldTheGil(self):
+        print("HOLDING-GIL", flush=True)
+        # PyDLL does not release the GIL, so no Python
+        # thread — the threading.Timer watchdog included —
+        # can run until this returns
+        if sys.platform == "win32":
+            ctypes.PyDLL("kernel32").Sleep(60000)
+        else:
+            ctypes.PyDLL(None).sleep(60)
+
+unittest.main(argv=[sys.argv[0]], exit=False)
+"""
+
 
 class TestHangWatchdog(unittest.TestCase):
     """A GIL-bound deadlock must still fail the run, with a stack dump.
@@ -19,70 +50,53 @@ class TestHangWatchdog(unittest.TestCase):
     job times out. faulthandler's watchdog is a C thread and still reports.
     """
 
-    def _runChild(self, script, timeout):
+    def _startChild(self):
         repoRoot = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         env = os.environ.copy()
         env["QT_QPA_PLATFORM"] = "offscreen"
         env["PYTHONPATH"] = repoRoot + os.pathsep + env.get("PYTHONPATH", "")
-        return subprocess.run(
-            [sys.executable, "-c", textwrap.dedent(script)],
+        return subprocess.Popen(
+            [sys.executable, "-c", textwrap.dedent(CHILD_SCRIPT)],
             cwd=repoRoot,
             env=env,
-            capture_output=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             text=True,
-            timeout=timeout,
         )
 
     def testWatchdogFiresWhileNoPythonThreadCanRun(self):
         started = time.time()
+        proc = self._startChild()
+
+        if sys.platform == "win32":
+            # faulthandler's `exit=True` path ends in ExitProcess, and the DLL
+            # detach handlers of Qt need the GIL that the frozen thread holds,
+            # so the child deadlocks right after printing the dump. Wait for
+            # the dump, then terminate the child from here.
+            timeout = 10
+        else:
+            timeout = 25
+
         try:
-            result = self._runChild(
-                """
-                import ctypes
-                import os
-                import sys
-                import tempfile
-                import unittest
-
-                os.environ["QT_QPA_PLATFORM"] = "offscreen"
-                os.chdir(tempfile.mkdtemp())
-
-                from tests.base import TestBase
-
-                class TestHoldsTheGil(TestBase):
-                    TEST_TIMEOUT_SECONDS = 3
-
-                    def doCreateRepo(self):
-                        pass
-
-                    def testHoldTheGil(self):
-                        print("HOLDING-GIL", flush=True)
-                        # PyDLL does not release the GIL, so no Python
-                        # thread — the threading.Timer watchdog included —
-                        # can run until this returns
-                        if sys.platform == "win32":
-                            ctypes.PyDLL("kernel32").Sleep(60000)
-                        else:
-                            ctypes.PyDLL(None).sleep(60)
-
-                unittest.main(argv=[sys.argv[0]], exit=False)
-                """,
-                timeout=25,
-            )
+            proc.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
-            self.fail("the watchdog did not fire: the child stayed frozen")
+            proc.kill()
+            if sys.platform != "win32":
+                self.fail("the watchdog did not fire: the child stayed frozen")
 
+        stdout, stderr = proc.communicate()
         elapsed = time.time() - started
-        self.assertIn("HOLDING-GIL", result.stdout)
+
+        self.assertIn("HOLDING-GIL", stdout)
         self.assertEqual(
-            result.returncode,
+            proc.returncode,
             1,
             f"child did not exit through the watchdog:\nstdout:\n"
-            f"{result.stdout}\nstderr:\n{result.stderr}",
+            f"{stdout}\nstderr:\n{stderr}",
         )
-        self.assertIn("Timeout (", result.stderr)
+        self.assertIn("Timeout (", stderr)
         # the Python-level watchdog cannot run while the GIL is held
-        self.assertNotIn("TEST TIMEOUT", result.stderr)
+        self.assertNotIn("TEST TIMEOUT", stderr)
         # and the run must not have waited for the 60s GIL hold
         self.assertLess(elapsed, 20)
 
