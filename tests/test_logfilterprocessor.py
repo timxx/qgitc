@@ -1,31 +1,43 @@
 import unittest
-
-try:
-    from opentelemetry.sdk._logs import LogData, LogRecord
-    use_log_data = True
-except ImportError:
-    from opentelemetry.sdk._logs import ReadWriteLogRecord
-    from opentelemetry.sdk._logs._internal import LogRecord
-    use_log_data = False
+from types import SimpleNamespace
 
 from qgitc.otelimpl import LogFilterProcessor
 
 
+def _logData(attributes):
+    # Duck-typed stand-in for the sdk log data object, so this test does not
+    # depend on private OpenTelemetry modules that keep moving between releases.
+    return SimpleNamespace(
+        log_record=SimpleNamespace(attributes=attributes))
+
+
 class TestLogFilterProcessor(unittest.TestCase):
 
-    def test_emit_removes_file_path(self):
-        log_record = LogRecord(
-            attributes={"code.file.path": "/path/to/sensitive/file.txt"}
-        )
-        if use_log_data:
-            log_data = LogData(log_record, None)
-        else:
-            log_data = ReadWriteLogRecord(log_record)
-        # ensure we can instantiate and call the processor
-        processor = LogFilterProcessor()
-        processor.on_emit(log_data)
+    def testOnEmitRemovesFileDir(self):
+        logData = _logData(
+            {"code.file.path": "/path/to/sensitive/file.txt"})
 
-        self.assertIn("code.file.path", log_data.log_record.attributes)
+        LogFilterProcessor().on_emit(logData)
+
         self.assertEqual(
-            log_data.log_record.attributes["code.file.path"], "file.txt"
-        )
+            logData.log_record.attributes["code.file.path"], "file.txt")
+
+    def testEmitRemovesFileDir(self):
+        # OpenTelemetry < 1.41 calls `emit` instead of `on_emit`.
+        logData = _logData(
+            {"code.file.path": "/path/to/sensitive/file.txt"})
+
+        LogFilterProcessor().emit(logData)
+
+        self.assertEqual(
+            logData.log_record.attributes["code.file.path"], "file.txt")
+
+    def testMissingFilePathIsIgnored(self):
+        logData = _logData({"other": "value"})
+
+        LogFilterProcessor().on_emit(logData)
+
+        self.assertEqual(logData.log_record.attributes, {"other": "value"})
+
+    def testNoAttributesIsIgnored(self):
+        LogFilterProcessor().on_emit(_logData(None))
