@@ -69,6 +69,8 @@ class TextViewer(QAbstractScrollArea):
 
         self._convertIndex = 0
         self._convertTimerId = None
+        # the pixels of the last paint no longer match the model
+        self._dirty = False
 
         # logical line <-> pixel geometry (wrap + fold aware); created
         # first because reloadSettings() below already feeds it fonts
@@ -1083,6 +1085,11 @@ class TextViewer(QAbstractScrollArea):
         if not self._cursor.hasSelection():
             return
 
+        if self._repaintIfDirty():
+            # a change left stale pixels behind the band as well, and a band
+            # repaint starting at a moved line top keeps the rows above it
+            return
+
         model = self._blockModel
         begin = self._cursor.beginLine()
         end = self._cursor.endLine()
@@ -1233,6 +1240,62 @@ class TextViewer(QAbstractScrollArea):
 
         return result
 
+    def _shownGeometry(self):
+        """Where the painted content and the selection sit now.
+
+        The scroll value alone does not say whether those pixels moved: a line
+        that reserves the height it draws grows every line below it, and the
+        conversion runs while the document is on screen. Comparing this before
+        and after one conversion step tells whether the last paint still
+        matches the model.
+        """
+        if not self.hasTextLines():
+            return None
+
+        model = self._blockModel
+        value = self.verticalScrollBar().value()
+        first = self.firstVisibleLine()
+        last = model.lineAt(value + self.viewport().height())
+        band = None
+        if self._cursor.hasSelection():
+            band = (model.lineTop(self._cursor.beginLine()) - value,
+                    model.lineBottom(self._cursor.endLine()) - value)
+        return (first, model.lineTop(first) - value,
+                last, model.lineTop(last) - value, band)
+
+    def markDirty(self):
+        """Remember that the pixels of the last paint are stale.
+
+        Painting again is deferred to whoever repaints next, so a change that
+        happens many times in a row (a conversion step reserving a line
+        height, say) asks for one repaint instead of one per change.
+        """
+        self._dirty = True
+
+    def _repaintIfDirty(self):
+        """Repaint the whole viewport when a change left it stale."""
+        if not self._dirty:
+            return False
+
+        self._dirty = False
+        self.viewport().update()
+        return True
+
+    def _keepContentStill(self, delta):
+        """Scroll by `delta` so the visible content stays where it is.
+
+        Reserving the height a line draws grows every line below it, and the
+        conversion runs while the document is on screen: without this the
+        content slides out from under the pointer, and a running selection
+        repaints a band that moves with it.
+        """
+        if delta == 0:
+            return
+
+        vbar = self.verticalScrollBar()
+        vbar.setValue(max(vbar.minimum(),
+                          min(vbar.maximum(), vbar.value() + delta)))
+
     def _onConvertEvent(self):
         # wait for more text lines
         if self._inReading and self._convertIndex >= self.textLineCount():
@@ -1242,6 +1305,13 @@ class TextViewer(QAbstractScrollArea):
         needAdjust = self.verticalScrollBar().maximum() < \
             max(0, self._blockModel.contentHeight() - viewHeight)
         heightReserved = False
+        reservedAbove = 0
+        anchor = self.firstVisibleLine() if self.hasTextLines() else None
+        scrollValue = self.verticalScrollBar().value()
+        # a change that already left the pixels stale needs no second look:
+        # measuring again would only repeat the work
+        dirtyBefore = self._dirty
+        shown = None if dirtyBefore else self._shownGeometry()
 
         # Only one new TextLine is built per event so that a huge document
         # cannot block the event loop, but lines that are built already
@@ -1269,9 +1339,14 @@ class TextViewer(QAbstractScrollArea):
                     needAdjust = True
                 # measuring here keeps reserving heights off the paint path,
                 # and the layout this needs is the one boundingRect just built
-                if not textLine.wrap() and \
-                        self._reserveDrawnHeight(lineNo, textLine):
-                    heightReserved = True
+                if not textLine.wrap():
+                    oldHeight = self._blockModel.lineHeight(lineNo)
+                    if self._reserveDrawnHeight(lineNo, textLine):
+                        heightReserved = True
+                        if anchor is not None and lineNo < anchor:
+                            # every line below this one moves down
+                            reservedAbove += self._blockModel.lineHeight(lineNo) \
+                                - oldHeight
 
         if not self._inReading and self._convertIndex >= self.textLineCount():
             self.killTimer(self._convertTimerId)
@@ -1284,6 +1359,20 @@ class TextViewer(QAbstractScrollArea):
         elif heightReserved:
             # a reserved height only moves the scroll range, not the caret
             self._adjustScrollbars()
+
+        if self.verticalScrollBar().value() == scrollValue:
+            self._keepContentStill(reservedAbove)
+
+        if not dirtyBefore and self._shownGeometry() != shown:
+            # the content moved under the last paint, the selected band
+            # included. Repainting here would repaint the viewport on every
+            # conversion event, so only mark it and let the next repaint cover
+            # the whole area.
+            self.markDirty()
+
+        if self._convertTimerId is None:
+            # the document is done: paint what the conversion moved
+            self._repaintIfDirty()
 
     def _onUpdateSettings(self):
         oldFont = self._font
