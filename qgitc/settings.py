@@ -544,6 +544,12 @@ class Settings(QSettings):
     def setPullStrategy(self, strategy):
         self.setValue("pullStrategy", strategy)
 
+    def pushAutoUpdate(self):
+        return self.value("pushAutoUpdate", True, type=bool)
+
+    def setPushAutoUpdate(self, autoUpdate):
+        self.setValue("pushAutoUpdate", autoUpdate)
+
     def colorSchemaMode(self):
         return self.value("colorSchemaMode", 0, type=int)
 

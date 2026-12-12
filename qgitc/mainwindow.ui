@@ -200,6 +200,7 @@
      <string>&amp;Git</string>
     </property>
     <addaction name="acUpdateRepos"/>
+    <addaction name="acPush"/>
     <addaction name="acCommit"/>
     <addaction name="acBranchCompare"/>
     <addaction name="acBranchPick"/>
@@ -424,6 +425,11 @@
   <action name="acUpdateRepos">
    <property name="text">
     <string>&amp;Update Repositories...</string>
+   </property>
+  </action>
+  <action name="acPush">
+   <property name="text">
+    <string>&amp;Push...</string>
    </property>
   </action>
   <action name="acToggleChat">

@@ -27,6 +27,7 @@ from qgitc.gitview import GitView
 from qgitc.logview import LogView
 from qgitc.mainwindowcontextprovider import MainWindowContextProvider
 from qgitc.preferences import Preferences
+from qgitc.pushreposdialog import PushReposDialog
 from qgitc.statewindow import StateWindow
 from qgitc.ui_mainwindow import Ui_MainWindow
 from qgitc.updatereposdialog import UpdateReposDialog
@@ -208,6 +209,8 @@ class MainWindow(StateWindow):
             self._onChangeCommitAuthor)
         self.ui.acUpdateRepos.triggered.connect(
             self._onUpdateReposTriggered)
+        self.ui.acPush.triggered.connect(
+            self._onPushTriggered)
 
     def _setupAiChatDock(self):
         """Setup AI Chat dock widget with embedded mode"""
@@ -900,6 +903,17 @@ class MainWindow(StateWindow):
 
         app.trackFeatureUsage("menu.update_repositories")
         dialog = UpdateReposDialog(app.settings().pullStrategy(), self)
+        dialog.setReloadCallback(self.reloadRepo)
+        dialog.exec()
+
+    def _onPushTriggered(self):
+        """Push the working copy, including submodule and nested repos."""
+        app = ApplicationBase.instance()
+        if not Git.REPO_DIR or not os.path.isdir(Git.REPO_DIR):
+            return
+
+        app.trackFeatureUsage("menu.push")
+        dialog = PushReposDialog(app.settings().pushAutoUpdate(), self)
         dialog.setReloadCallback(self.reloadRepo)
         dialog.exec()
 

@@ -354,7 +354,7 @@ def _fakeApplication(submodules, findSubmoduleThread=None, rootDir=None):
     if rootDir:
         Git.REPO_DIR = rootDir
     try:
-        with mock.patch("qgitc.updatereposdialog.ApplicationBase.instance",
+        with mock.patch("qgitc.repoprogressdialog.ApplicationBase.instance",
                         return_value=fake):
             yield fake
     finally:

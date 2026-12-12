@@ -482,7 +482,7 @@ Commit cancelled or failed</source>
     <message>
         <location filename="../../blamewindow.py" line="19"/>
         <source>QGitc Blame</source>
-        <translation></translation>
+        <translation>QGitc 追溯</translation>
     </message>
     <message>
         <location filename="../../blamewindow.py" line="42"/>
@@ -2413,197 +2413,202 @@ Please checkout the branch first.</source>
         <translation>编辑(&amp;E)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="211"/>
+        <location filename="../../mainwindow.ui" line="212"/>
         <source>&amp;Assistant</source>
         <translation>助手(&amp;A)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="242"/>
+        <location filename="../../mainwindow.ui" line="243"/>
         <source>&amp;About QGitc</source>
         <translation>关于QGitc(&amp;A)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="250"/>
+        <location filename="../../mainwindow.ui" line="251"/>
         <source>&amp;Preferences...</source>
         <translation>首选项(&amp;P)...</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="255"/>
+        <location filename="../../mainwindow.ui" line="256"/>
         <source>Ignore whitespace changes</source>
         <translation>忽略空白改动</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="263"/>
+        <location filename="../../mainwindow.ui" line="264"/>
         <source>&amp;Visualize whitespace</source>
         <translation>显示空白字符(&amp;V)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="271"/>
+        <location filename="../../mainwindow.ui" line="272"/>
         <source>At &amp;end of line</source>
         <translation>行末(&amp;E)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="279"/>
+        <location filename="../../mainwindow.ui" line="280"/>
         <source>&amp;All</source>
         <translation>全部(&amp;A)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="287"/>
+        <location filename="../../mainwindow.ui" line="288"/>
         <source>&amp;None</source>
         <translation>无(&amp;N)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="295"/>
+        <location filename="../../mainwindow.ui" line="296"/>
         <source>&amp;Copy</source>
         <translation>复制(&amp;C)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="306"/>
+        <location filename="../../mainwindow.ui" line="307"/>
         <source>Select &amp;All</source>
         <translation>全选(&amp;A)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="317"/>
+        <location filename="../../mainwindow.ui" line="318"/>
         <source>&amp;Find</source>
         <translation>查找(&amp;F)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="328"/>
+        <location filename="../../mainwindow.ui" line="329"/>
         <source>&amp;Compare Mode</source>
         <translation>比较模式(&amp;C)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="373"/>
+        <location filename="../../mainwindow.ui" line="374"/>
         <source>&amp;Reload Repository</source>
         <translation>重新加载仓库(&amp;R)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="376"/>
+        <location filename="../../mainwindow.ui" line="377"/>
         <source>F5</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="384"/>
+        <location filename="../../mainwindow.ui" line="385"/>
         <source>Full Commit &amp;Message</source>
         <translation>完整的记录消息(&amp;M)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="389"/>
+        <location filename="../../mainwindow.ui" line="390"/>
         <source>Find &amp;Next</source>
         <translation>查找下一个(&amp;N)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="392"/>
+        <location filename="../../mainwindow.ui" line="393"/>
         <source>F3</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="397"/>
+        <location filename="../../mainwindow.ui" line="398"/>
         <source>Find &amp;Previous</source>
         <translation>查找上一个(&amp;P)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="400"/>
+        <location filename="../../mainwindow.ui" line="401"/>
         <source>Shift+F3</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="405"/>
+        <location filename="../../mainwindow.ui" line="406"/>
         <source>Copy Plain &amp;Text</source>
         <translation>复制纯文本(&amp;T)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="408"/>
+        <location filename="../../mainwindow.ui" line="409"/>
         <source>Ctrl+Shift+C</source>
         <translation>Ctrl+Shift+C</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="416"/>
+        <location filename="../../mainwindow.ui" line="417"/>
         <source>Com&amp;posite Mode</source>
         <translation>聚合模式(&amp;P)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="421"/>
+        <location filename="../../mainwindow.ui" line="422"/>
         <source>&amp;Commit...</source>
         <translation>提交(&amp;C)...</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="426"/>
+        <location filename="../../mainwindow.ui" line="427"/>
         <source>&amp;Update Repositories...</source>
         <translation>更新仓库(&amp;R)...</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="431"/>
+        <location filename="../../mainwindow.ui" line="432"/>
+        <source>&amp;Push...</source>
+        <translation>推送(&amp;P)...</translation>
+    </message>
+    <message>
+        <location filename="../../mainwindow.ui" line="437"/>
         <source>Chat</source>
         <translation>对话</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="434"/>
+        <location filename="../../mainwindow.ui" line="440"/>
         <source>Ctrl+Alt+I</source>
         <translation>Ctrl+Alt+I</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="439"/>
+        <location filename="../../mainwindow.ui" line="445"/>
         <source>Code &amp;Review...</source>
         <translation>代码审查(&amp;R)...</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="444"/>
+        <location filename="../../mainwindow.ui" line="450"/>
         <source>&amp;Branch Compare...</source>
         <translation>分支比较&amp;B)...</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="449"/>
+        <location filename="../../mainwindow.ui" line="455"/>
         <source>Cherry-&amp;Pick...</source>
         <translation>Cherry-&amp;Pick...</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="454"/>
+        <location filename="../../mainwindow.ui" line="460"/>
         <source>Change Commit &amp;Author...</source>
         <translation>更改记录作者(&amp;A)...</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="282"/>
+        <location filename="../../mainwindow.py" line="285"/>
         <source>Choose repository directory</source>
         <translation>选择仓库目录</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="291"/>
+        <location filename="../../mainwindow.py" line="294"/>
         <source>The directory you choosen is not a git repository!</source>
         <translation>您选择的目录不是一个有效的Git仓库！</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="315"/>
+        <location filename="../../mainwindow.py" line="318"/>
         <source>&apos;{0}&apos; is not a git repository</source>
         <translation>&apos;{0}&apos;不是一个有效的Git仓库</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="439"/>
+        <location filename="../../mainwindow.py" line="442"/>
         <source>Please provide a query after @ai</source>
         <translation>请在 @ai 后提供查询项</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="691"/>
+        <location filename="../../mainwindow.py" line="694"/>
         <source>Branch A:</source>
         <translation>分支A：</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="692"/>
+        <location filename="../../mainwindow.py" line="695"/>
         <source>Branch B:</source>
         <translation>分支B：</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="855"/>
+        <location filename="../../mainwindow.py" line="858"/>
         <source>Code Review</source>
         <translation>代码审查</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="856"/>
+        <location filename="../../mainwindow.py" line="859"/>
         <source>AI chat is busy.</source>
         <translation>AI 聊天繁忙。</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="858"/>
+        <location filename="../../mainwindow.py" line="861"/>
         <source>The chat is currently generating a response or waiting for a tool confirmation.
 
 To avoid interrupting it, you can run the review in the standalone window instead.</source>
@@ -2612,32 +2617,32 @@ To avoid interrupting it, you can run the review in the standalone window instea
 为了避免打断它，您可以改为在独立窗口中运行审查。</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="862"/>
+        <location filename="../../mainwindow.py" line="865"/>
         <source>Review in Standalone Window</source>
         <translation>在独立窗口中审查</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="864"/>
+        <location filename="../../mainwindow.py" line="867"/>
         <source>Abort current chat</source>
         <translation>中止当前聊天</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="890"/>
+        <location filename="../../mainwindow.py" line="893"/>
         <source>Please select a commit first.</source>
         <translation>请先行规则一条记录。</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="679"/>
+        <location filename="../../mainwindow.py" line="682"/>
         <source>Branch</source>
         <translation>分支</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="339"/>
+        <location filename="../../mainwindow.ui" line="340"/>
         <source>Show &amp;graph</source>
         <translation>显示分支图(&amp;G)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="344"/>
+        <location filename="../../mainwindow.ui" line="345"/>
         <source>About &amp;Qt</source>
         <translation>关于&amp;Qt</translation>
     </message>
@@ -2662,22 +2667,22 @@ To avoid interrupting it, you can run the review in the standalone window instea
         <translation>子仓库：</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="298"/>
+        <location filename="../../mainwindow.ui" line="299"/>
         <source>Ctrl+C</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="309"/>
+        <location filename="../../mainwindow.ui" line="310"/>
         <source>Ctrl+A</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="320"/>
+        <location filename="../../mainwindow.ui" line="321"/>
         <source>Ctrl+F</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="231"/>
+        <location filename="../../mainwindow.ui" line="232"/>
         <source>Close &amp;Window</source>
         <translation>关闭窗口(&amp;W)</translation>
     </message>
@@ -2687,7 +2692,7 @@ To avoid interrupting it, you can run the review in the standalone window instea
         <translation>复制到冲突记录(&amp;L)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="352"/>
+        <location filename="../../mainwindow.ui" line="353"/>
         <source>Ctrl+D</source>
         <translation></translation>
     </message>
@@ -2707,27 +2712,27 @@ To avoid interrupting it, you can run the review in the standalone window instea
         <translation>Git(&amp;G)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="349"/>
+        <location filename="../../mainwindow.ui" line="350"/>
         <source>From Current &amp;View</source>
         <translation>当前Log视图(&amp;V)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="357"/>
+        <location filename="../../mainwindow.ui" line="358"/>
         <source>From &amp;A</source>
         <translation>&amp;A分支</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="360"/>
+        <location filename="../../mainwindow.ui" line="361"/>
         <source>Ctrl+1</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="365"/>
+        <location filename="../../mainwindow.ui" line="366"/>
         <source>From &amp;B</source>
         <translation>&amp;B分支</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="368"/>
+        <location filename="../../mainwindow.ui" line="369"/>
         <source>Ctrl+2</source>
         <translation></translation>
     </message>
@@ -3895,6 +3900,150 @@ imgdiff &quot;$BASE&quot; &quot;$LOCAL&quot; &quot;$REMOTE&quot; -o &quot;$MERGE
     </message>
 </context>
 <context>
+    <name>PushReposDialog</name>
+    <message>
+        <location filename="../../pushreposdialog.py" line="51"/>
+        <source>Push Repositories</source>
+        <translation>推送仓库</translation>
+    </message>
+    <message>
+        <location filename="../../pushreposdialog.py" line="69"/>
+        <source>pushed</source>
+        <translation>已推送</translation>
+    </message>
+    <message>
+        <location filename="../../pushreposdialog.py" line="71"/>
+        <source>up to date</source>
+        <translation>已是最新</translation>
+    </message>
+    <message>
+        <location filename="../../pushreposdialog.py" line="73"/>
+        <source>updated and pushed</source>
+        <translation>已更新并推送</translation>
+    </message>
+    <message>
+        <location filename="../../pushreposdialog.py" line="75"/>
+        <location filename="../../pushreposdialog.py" line="101"/>
+        <source>commits to push</source>
+        <translation>有提交待推送</translation>
+    </message>
+    <message>
+        <location filename="../../pushreposdialog.py" line="77"/>
+        <source>nothing to push</source>
+        <translation>不需要推送</translation>
+    </message>
+    <message>
+        <location filename="../../pushreposdialog.py" line="79"/>
+        <source>no remote</source>
+        <translation>无远程</translation>
+    </message>
+    <message>
+        <location filename="../../pushreposdialog.py" line="81"/>
+        <source>detached HEAD</source>
+        <translation>分离头指针</translation>
+    </message>
+    <message>
+        <location filename="../../pushreposdialog.py" line="83"/>
+        <source>failed</source>
+        <translation>失败</translation>
+    </message>
+    <message>
+        <location filename="../../pushreposdialog.py" line="85"/>
+        <source>pushing...</source>
+        <translation>正在推送...</translation>
+    </message>
+    <message>
+        <location filename="../../pushreposdialog.py" line="87"/>
+        <source>aborted</source>
+        <translation>已终止</translation>
+    </message>
+    <message>
+        <location filename="../../pushreposdialog.py" line="88"/>
+        <source>pending</source>
+        <translation>等待中</translation>
+    </message>
+    <message>
+        <location filename="../../pushreposdialog.py" line="103"/>
+        <source>%d commits to push</source>
+        <translation>%d 个提交待推送</translation>
+    </message>
+    <message>
+        <location filename="../../pushreposdialog.py" line="114"/>
+        <source>Update the repository (rebase + autostash) and push again when a push is rejected</source>
+        <translation>推送被拒绝时更新仓库（rebase 并自动暂存本地更改）后重试</translation>
+    </message>
+    <message>
+        <location filename="../../pushreposdialog.py" line="123"/>
+        <source>Push</source>
+        <translation>推送</translation>
+    </message>
+    <message>
+        <location filename="../../pushreposdialog.py" line="151"/>
+        <source>%d repositories have commits to push, press Push to start.</source>
+        <translation>有 %d 个仓库需要推送，点击「推送」开始。</translation>
+    </message>
+    <message>
+        <location filename="../../pushreposdialog.py" line="154"/>
+        <source>1 repository has commits to push, press Push to start.</source>
+        <translation>有 1 个仓库需要推送，点击「推送」开始。</translation>
+    </message>
+    <message>
+        <location filename="../../pushreposdialog.py" line="170"/>
+        <source>Nothing to push.</source>
+        <translation>没有需要推送的仓库。</translation>
+    </message>
+    <message>
+        <location filename="../../pushreposdialog.py" line="161"/>
+        <source>Abort</source>
+        <translation>终止</translation>
+    </message>
+    <message>
+        <location filename="../../pushreposdialog.py" line="164"/>
+        <source>Aborting...</source>
+        <translation>正在终止...</translation>
+    </message>
+    <message>
+        <location filename="../../pushreposdialog.py" line="167"/>
+        <source>Scanning repositories...</source>
+        <translation>正在扫描仓库...</translation>
+    </message>
+    <message>
+        <location filename="../../pushreposdialog.py" line="174"/>
+        <source>Pushing %d repositories...</source>
+        <translation>正在推送 %d 个仓库...</translation>
+    </message>
+    <message>
+        <location filename="../../pushreposdialog.py" line="175"/>
+        <source>Pushing...</source>
+        <translation>正在推送...</translation>
+    </message>
+    <message>
+        <location filename="../../pushreposdialog.py" line="178"/>
+        <source>Pushed %d of %d repositories</source>
+        <translation>已推送 %d/%d 个仓库</translation>
+    </message>
+    <message>
+        <location filename="../../pushreposdialog.py" line="181"/>
+        <source>Finished: %d pushed, %d failed.</source>
+        <translation>完成：%d 个已推送，%d 个失败。</translation>
+    </message>
+    <message>
+        <location filename="../../pushreposdialog.py" line="184"/>
+        <source>Aborted: %d pushed, %d failed.</source>
+        <translation>已终止：%d 个已推送，%d 个失败。</translation>
+    </message>
+    <message>
+        <location filename="../../pushreposdialog.py" line="190"/>
+        <source>Finished: %d pushed, %d already up to date.</source>
+        <translation>完成：%d 个已推送，%d 个无需推送。</translation>
+    </message>
+    <message>
+        <location filename="../../pushreposdialog.py" line="192"/>
+        <source>Finished: %d repositories pushed.</source>
+        <translation>完成：已推送 %d 个仓库。</translation>
+    </message>
+</context>
+<context>
     <name>ResolveManager</name>
     <message>
         <location filename="../../resolver/manager.py" line="52"/>
@@ -4349,94 +4498,92 @@ What do you want to do?</source>
 <context>
     <name>UpdateReposDialog</name>
     <message>
-        <location filename="../../updatereposdialog.py" line="65"/>
+        <location filename="../../updatereposdialog.py" line="38"/>
         <source>Update Repositories</source>
         <translation>更新仓库</translation>
     </message>
     <message>
-        <location filename="../../updatereposdialog.py" line="132"/>
+        <location filename="../../updatereposdialog.py" line="62"/>
         <source>Abort</source>
         <translation>终止</translation>
     </message>
     <message>
-        <location filename="../../updatereposdialog.py" line="154"/>
-        <location filename="../../updatereposdialog.py" line="392"/>
+        <location filename="../../updatereposdialog.py" line="71"/>
         <source>Nothing to update.</source>
         <translation>没有需要更新的仓库。</translation>
     </message>
     <message>
-        <location filename="../../updatereposdialog.py" line="174"/>
+        <location filename="../../updatereposdialog.py" line="68"/>
         <source>Scanning repositories...</source>
         <translation>正在扫描仓库...</translation>
     </message>
     <message>
-        <location filename="../../updatereposdialog.py" line="223"/>
+        <location filename="../../updatereposdialog.py" line="48"/>
         <source>updated</source>
         <translation>已更新</translation>
     </message>
     <message>
-        <location filename="../../updatereposdialog.py" line="225"/>
+        <location filename="../../updatereposdialog.py" line="50"/>
         <source>up to date</source>
         <translation>已是最新</translation>
     </message>
     <message>
-        <location filename="../../updatereposdialog.py" line="227"/>
+        <location filename="../../updatereposdialog.py" line="52"/>
         <source>no remote</source>
         <translation>无远程</translation>
     </message>
     <message>
-        <location filename="../../updatereposdialog.py" line="229"/>
+        <location filename="../../updatereposdialog.py" line="54"/>
         <source>failed</source>
         <translation>失败</translation>
     </message>
     <message>
-        <location filename="../../updatereposdialog.py" line="231"/>
+        <location filename="../../updatereposdialog.py" line="56"/>
         <source>updating...</source>
         <translation>正在更新...</translation>
     </message>
     <message>
-        <location filename="../../updatereposdialog.py" line="233"/>
+        <location filename="../../updatereposdialog.py" line="58"/>
         <source>aborted</source>
         <translation>已中止</translation>
     </message>
     <message>
-        <location filename="../../updatereposdialog.py" line="234"/>
+        <location filename="../../updatereposdialog.py" line="59"/>
         <source>pending</source>
         <translation>等待中</translation>
     </message>
     <message>
-        <location filename="../../updatereposdialog.py" line="157"/>
+        <location filename="../../updatereposdialog.py" line="75"/>
         <source>Updating %d repositories...</source>
         <translation>正在更新 %d 个仓库...</translation>
     </message>
     <message>
-        <location filename="../../updatereposdialog.py" line="159"/>
+        <location filename="../../updatereposdialog.py" line="76"/>
         <source>Updating...</source>
         <translation>正在更新...</translation>
     </message>
     <message>
-        <location filename="../../updatereposdialog.py" line="341"/>
+        <location filename="../../updatereposdialog.py" line="79"/>
         <source>Updated %d of %d repositories</source>
         <translation>已更新 %d/%d 个仓库</translation>
     </message>
     <message>
-        <location filename="../../updatereposdialog.py" line="350"/>
+        <location filename="../../updatereposdialog.py" line="65"/>
         <source>Aborting...</source>
         <translation>正在中止...</translation>
     </message>
     <message>
-        <location filename="../../updatereposdialog.py" line="384"/>
+        <location filename="../../updatereposdialog.py" line="85"/>
         <source>Aborted: %d updated, %d failed.</source>
         <translation>已中止：%d 个已更新，%d 个失败。</translation>
     </message>
     <message>
-        <location filename="../../updatereposdialog.py" line="387"/>
+        <location filename="../../updatereposdialog.py" line="82"/>
         <source>Finished: %d updated, %d failed.</source>
         <translation>完成：%d 个已更新，%d 个失败。</translation>
     </message>
     <message>
-        <location filename="../../updatereposdialog.py" line="390"/>
-        <location filename="../../updatereposdialog.py" line="395"/>
+        <location filename="../../updatereposdialog.py" line="88"/>
         <source>Finished: %d repositories updated.</source>
         <translation>完成：已更新 %d 个仓库。</translation>
     </message>
