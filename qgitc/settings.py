@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QApplication
 
 from qgitc.commitactiontablemodel import CommitAction
 from qgitc.mergetool import MergeTool
+from qgitc.repoupdate import PULL_STRATEGY_REBASE_AUTOSTASH
 
 is_win = (os.name == "nt")
 
@@ -535,6 +536,13 @@ class Settings(QSettings):
 
     def setShowCrlfWarning(self, show):
         self.setValue("showCrlfWarning", show)
+
+    def pullStrategy(self):
+        return self.value("pullStrategy", PULL_STRATEGY_REBASE_AUTOSTASH,
+                          type=int)
+
+    def setPullStrategy(self, strategy):
+        self.setValue("pullStrategy", strategy)
 
     def colorSchemaMode(self):
         return self.value("colorSchemaMode", 0, type=int)

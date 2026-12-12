@@ -5,6 +5,10 @@ from PySide6.QtWidgets import QDialog, QDialogButtonBox, QWidget
 from shiboken6 import Shiboken
 
 from qgitc.preferences import Preferences
+from qgitc.repoupdate import (
+    PULL_STRATEGY_MERGE,
+    PULL_STRATEGY_REBASE_AUTOSTASH,
+)
 from tests.base import TestBase
 
 
@@ -40,6 +44,40 @@ class TestPreferences(TestBase):
 
         QTest.mouseClick(self.preferences.ui.buttonBox.button(
             QDialogButtonBox.Ok), Qt.LeftButton)
+    def testPullStrategyIsPersisted(self):
+        """The General tab combo selects how "Update Repositories" pulls."""
+        self.preferences.ui.tabWidget.setCurrentWidget(
+            self.preferences.ui.tabGeneral)
+        self.processEvents()
+
+        combo = self.preferences.ui.cbPullStrategy
+        self.assertGreater(combo.count(), 1)
+        self.assertEqual(combo.currentData(),
+                         self.app.settings().pullStrategy())
+
+        index = combo.findData(PULL_STRATEGY_MERGE)
+        self.assertNotEqual(index, -1)
+        self.assertNotEqual(index, combo.currentIndex())
+        combo.setCurrentIndex(index)
+        self.preferences.save()
+
+        self.assertEqual(self.app.settings().pullStrategy(),
+                         PULL_STRATEGY_MERGE)
+        self.app.settings().setPullStrategy(PULL_STRATEGY_REBASE_AUTOSTASH)
+
+    def testPullStrategyUsesGitVocabulary(self):
+        """The options read like the git pull options they map to."""
+        self.preferences.ui.tabWidget.setCurrentWidget(
+            self.preferences.ui.tabGeneral)
+        self.processEvents()
+
+        combo = self.preferences.ui.cbPullStrategy
+        texts = [combo.itemText(index) for index in range(combo.count())]
+        self.assertEqual(texts, ["rebase and autostash", "rebase", "merge",
+                                 "fast-forward only"])
+        for index in range(combo.count()):
+            self.assertTrue(combo.itemData(index, Qt.ToolTipRole))
+
     def testSortDiffByFileDefaultsOff(self):
         """The checkbox on the General tab defaults to unchecked and
         saving the dialog persists its state."""

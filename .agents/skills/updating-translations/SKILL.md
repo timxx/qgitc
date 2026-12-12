@@ -77,6 +77,7 @@ Entries that stay empty on purpose, with Qt falling back to the source text:
 
 - Key sequences — `F5`, `Shift+F3`, `Ctrl+Return`, `Ctrl+1`. `pending` marks them `"keySequence": true`.
 - Product and window names — `QGitc`, `GitView`.
+- The git command name `rebase` — the UI shows it verbatim because it is what the user types on the command line, while the surrounding words are ordinary English and are translated (`rebase and autostash` → `rebase 并自动暂存本地修改`, `merge` → `合并`, `fast-forward only` → `仅快进`). Give only the bare `rebase` entry an empty translation and keep the explanation of each mode in the widget tooltip.
 
 Every other entry with English source text is pending work.
 

@@ -5,7 +5,9 @@ import os
 import subprocess
 import sys
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QComboBox,
     QFileDialog,
     QHeaderView,
     QMessageBox,
@@ -25,6 +27,12 @@ from qgitc.linkeditdialog import LinkEditDialog
 from qgitc.llm import AiModelBase, AiModelFactory
 from qgitc.llmprovider import AiModelDescriptor, AiModelProvider
 from qgitc.llmproviderdialog import LlmProviderDialog
+from qgitc.repoupdate import (
+    PULL_STRATEGY_FF_ONLY,
+    PULL_STRATEGY_MERGE,
+    PULL_STRATEGY_REBASE,
+    PULL_STRATEGY_REBASE_AUTOSTASH,
+)
 from qgitc.settings import Settings
 from qgitc.tooltablemodel import ToolTableModel
 from qgitc.ui_preferences import *
@@ -371,6 +379,43 @@ class Preferences(QDialog):
         self.ui.leGitPath.setText(git)
         self.ui.cbShowCrlfWarning.setChecked(self.settings.showCrlfWarning())
 
+        # the labels keep git's own mode names: they are what git prints and
+        # what the pull options are called, a translation would only make them
+        # harder to match against the command line
+        strategies = (
+            (PULL_STRATEGY_REBASE_AUTOSTASH,
+             self.tr("rebase and autostash"),
+             self.tr("Stashes local changes before rebasing onto the upstream "
+                     "commits, then restores them.")),
+            (PULL_STRATEGY_REBASE,
+             self.tr("rebase"),
+             self.tr("Replays the local commits on top of the upstream "
+                     "commits.")),
+            (PULL_STRATEGY_MERGE,
+             self.tr("merge"),
+             self.tr("Merges the upstream commits with a merge commit.")),
+            (PULL_STRATEGY_FF_ONLY,
+             self.tr("fast-forward only"),
+             self.tr("Fails unless the branch can fast-forward.")),
+        )
+        self.ui.cbPullStrategy.clear()
+        for strategy, text, tooltip in strategies:
+            self.ui.cbPullStrategy.addItem(text, strategy)
+            self.ui.cbPullStrategy.setItemData(
+                self.ui.cbPullStrategy.count() - 1, tooltip, Qt.ToolTipRole)
+        # the options are longer than the label, a collapsed combo would
+        # truncate "rebase --autostash"
+        self.ui.cbPullStrategy.setSizeAdjustPolicy(
+            QComboBox.AdjustToContents)
+
+        index = self.ui.cbPullStrategy.findData(self.settings.pullStrategy())
+        if index == -1:
+            index = 0
+        self.ui.cbPullStrategy.setCurrentIndex(index)
+        self.ui.cbPullStrategy.setToolTip(
+            self.tr("How \"Update Repositories\" integrates the fetched "
+                    "commits."))
+
         self.ui.cbShowWhitespace.setChecked(self.settings.showWhitespace())
         self.ui.sbTabSize.setValue(self.settings.tabSize())
 
@@ -416,6 +461,10 @@ class Preferences(QDialog):
 
         value = self.ui.cbShowCrlfWarning.isChecked()
         self.settings.setShowCrlfWarning(value)
+
+        value = self.ui.cbPullStrategy.currentData()
+        if value is not None:
+            self.settings.setPullStrategy(value)
 
         value = self.ui.cbShowWhitespace.isChecked()
         self.settings.setShowWhitespace(value)

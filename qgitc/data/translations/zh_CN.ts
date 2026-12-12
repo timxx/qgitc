@@ -973,293 +973,293 @@ What do you want to do?</source>
 <context>
     <name>CommitWindow</name>
     <message>
-        <location filename="../../commitwindow.py" line="179"/>
+        <location filename="../../commitwindow.py" line="183"/>
         <location filename="../../commitwindow.ui" line="14"/>
         <source>QGitc Commit</source>
         <translation>QGitc提交</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="205"/>
+        <location filename="../../commitwindow.py" line="209"/>
         <source>There are no unstaged changes</source>
         <translation>所有改动已被暂存或工作区无修改</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="221"/>
+        <location filename="../../commitwindow.py" line="225"/>
         <source>There are no staged changes</source>
         <translation>没有已暂存的更改</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="246"/>
+        <location filename="../../commitwindow.py" line="250"/>
         <source>Unstage all</source>
         <translation>取消全部暂存</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="255"/>
+        <location filename="../../commitwindow.py" line="259"/>
         <source>Stage all</source>
         <translation>暂存全部</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="262"/>
+        <location filename="../../commitwindow.py" line="266"/>
         <source>Refresh ({0})</source>
         <translation>刷新 ({0})</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="266"/>
+        <location filename="../../commitwindow.py" line="270"/>
         <source>📝 Template</source>
         <translation>📝 模板</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="267"/>
+        <location filename="../../commitwindow.py" line="271"/>
         <source>Select commit template</source>
         <translation>选择提交模板</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="286"/>
+        <location filename="../../commitwindow.py" line="290"/>
         <source>Enter commit message here...</source>
         <translation>在此处输入提交信息...</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="390"/>
+        <location filename="../../commitwindow.py" line="394"/>
         <source>Chat</source>
         <translation>对话</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="528"/>
+        <location filename="../../commitwindow.py" line="534"/>
         <source>Inconsistent branches</source>
         <translation>分支不一致</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="532"/>
+        <location filename="../../commitwindow.py" line="538"/>
         <source>You have different branches in submodules:</source>
         <translation>各仓库的分支不完全一致：</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="641"/>
+        <location filename="../../commitwindow.py" line="661"/>
         <source>Confirm commit</source>
         <translation>确认提交</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="643"/>
+        <location filename="../../commitwindow.py" line="663"/>
         <source>You did not edit the message template. Do you want to use the template as commit message?</source>
         <translation>您尚未编辑消息模板。是否要使用该模板作为提交消息？</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="711"/>
+        <location filename="../../commitwindow.py" line="731"/>
         <source>Nothing to amend</source>
         <translation>没有可修改的记录</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="712"/>
+        <location filename="../../commitwindow.py" line="732"/>
         <source>No commits authored by you were found to amend.</source>
         <translation>没有找到由你创作的记录可供修改。</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="729"/>
+        <location filename="../../commitwindow.py" line="749"/>
         <source>Please enter a valid commit message.</source>
         <translation>请输入有效的提交信息。</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="733"/>
+        <location filename="../../commitwindow.py" line="753"/>
         <source>Commit message cannot be empty.</source>
         <translation>提交信息不能为空。</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="736"/>
+        <location filename="../../commitwindow.py" line="756"/>
         <source>Invalid commit message</source>
         <translation>无效提交信息</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="980"/>
+        <location filename="../../commitwindow.py" line="1000"/>
         <source>Amending commits</source>
         <translation>修改提交</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="983"/>
+        <location filename="../../commitwindow.py" line="1003"/>
         <source>{0} (uncheck to skip):</source>
         <translation>{0}（取消选中以跳过）：</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="985"/>
+        <location filename="../../commitwindow.py" line="1005"/>
         <source>{0}:</source>
         <translation>{0}：</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1004"/>
+        <location filename="../../commitwindow.py" line="1024"/>
         <source>Git Error</source>
         <translation>Git错误</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1080"/>
+        <location filename="../../commitwindow.py" line="1100"/>
         <source>Action: </source>
         <translation>动作：</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1082"/>
+        <location filename="../../commitwindow.py" line="1102"/>
         <source>Repo: </source>
         <translation>仓库：</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1135"/>
+        <location filename="../../commitwindow.py" line="1155"/>
         <source>Show untracked files</source>
         <translation>显示未跟踪文件</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1145"/>
+        <location filename="../../commitwindow.py" line="1165"/>
         <source>Show ignored files</source>
         <translation>显示被忽略的文件</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1155"/>
+        <location filename="../../commitwindow.py" line="1175"/>
         <source>Hidden untracked files</source>
         <translation>隐藏的未跟踪文件</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1161"/>
+        <location filename="../../commitwindow.py" line="1181"/>
         <source>Hidden directories</source>
         <translation>隐藏目录</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1191"/>
+        <location filename="../../commitwindow.py" line="1211"/>
         <source>(No hidden files)</source>
         <translation>（无隐藏文件）</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1205"/>
-        <location filename="../../commitwindow.py" line="1267"/>
+        <location filename="../../commitwindow.py" line="1225"/>
+        <location filename="../../commitwindow.py" line="1287"/>
         <source>... and {} more</source>
         <translation>... 还有 {} 个</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1210"/>
+        <location filename="../../commitwindow.py" line="1230"/>
         <source>Show all hidden untracked files</source>
         <translation>显示所有隐藏的未跟踪文件</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1253"/>
+        <location filename="../../commitwindow.py" line="1273"/>
         <source>(No hidden directories)</source>
         <translation>（无隐藏目录）</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1272"/>
+        <location filename="../../commitwindow.py" line="1292"/>
         <source>Show all hidden directories</source>
         <translation>显示所有隐藏目录</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1306"/>
+        <location filename="../../commitwindow.py" line="1326"/>
         <source>Generate using Template</source>
         <translation>使用模板生成</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1319"/>
+        <location filename="../../commitwindow.py" line="1339"/>
         <source>{} (Global)</source>
         <translation>{}（全局）</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1321"/>
+        <location filename="../../commitwindow.py" line="1341"/>
         <source>{} (Local)</source>
         <translation>{}（本地）</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1331"/>
+        <location filename="../../commitwindow.py" line="1351"/>
         <source>(No templates)</source>
         <translation>（无模板）</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1337"/>
+        <location filename="../../commitwindow.py" line="1357"/>
         <source>Manage Templates...</source>
         <translation>管理模板...</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1358"/>
-        <location filename="../../commitwindow.py" line="1723"/>
+        <location filename="../../commitwindow.py" line="1378"/>
+        <location filename="../../commitwindow.py" line="1743"/>
         <source>Error</source>
         <translation>错误</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1359"/>
+        <location filename="../../commitwindow.py" line="1379"/>
         <source>Error selecting template: {}</source>
         <translation>选择模板时出错：{}</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1432"/>
+        <location filename="../../commitwindow.py" line="1452"/>
         <source>Committer:</source>
         <translation>提交者：</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1441"/>
+        <location filename="../../commitwindow.py" line="1461"/>
         <source>Branch:</source>
         <translation>分支：</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1529"/>
+        <location filename="../../commitwindow.py" line="1549"/>
         <location filename="../../commitwindow.ui" line="654"/>
         <source>&amp;Abort</source>
         <translation>终止(&amp;A)</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1529"/>
+        <location filename="../../commitwindow.py" line="1549"/>
         <source>&amp;Back</source>
         <translation>返回(&amp;B)</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1532"/>
+        <location filename="../../commitwindow.py" line="1552"/>
         <location filename="../../commitwindow.ui" line="615"/>
         <source>Working on commit...</source>
         <translation>正在提交...</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1533"/>
+        <location filename="../../commitwindow.py" line="1553"/>
         <source>Commit finished</source>
         <translation>提交完毕</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1541"/>
+        <location filename="../../commitwindow.py" line="1561"/>
         <source>Commit aborted</source>
         <translation>提交已中断</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1679"/>
+        <location filename="../../commitwindow.py" line="1699"/>
         <source>Run External Diff Tool Error</source>
         <translation>运行外部Diff工具错误</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1712"/>
-        <location filename="../../commitwindow.py" line="1730"/>
+        <location filename="../../commitwindow.py" line="1732"/>
+        <location filename="../../commitwindow.py" line="1750"/>
         <source>Commit Template</source>
         <translation>提交模板</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1713"/>
+        <location filename="../../commitwindow.py" line="1733"/>
         <source>Please select a commit template first.</source>
         <translation>请先选择一个提交模板。</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1724"/>
+        <location filename="../../commitwindow.py" line="1744"/>
         <source>Error reading template: {}</source>
         <translation>读取模板时出错：{}</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1731"/>
+        <location filename="../../commitwindow.py" line="1751"/>
         <source>The selected template is empty.</source>
         <translation>所选模板为空。</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1784"/>
+        <location filename="../../commitwindow.py" line="1804"/>
         <source>AI Message Generation Error</source>
         <translation>AI 消息生成错误</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1817"/>
+        <location filename="../../commitwindow.py" line="1837"/>
         <source>Code Review</source>
         <translation>代码审查</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1818"/>
+        <location filename="../../commitwindow.py" line="1838"/>
         <source>AI chat is busy.</source>
         <translation>AI 聊天正在忙碌。</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1820"/>
+        <location filename="../../commitwindow.py" line="1840"/>
         <source>The chat is currently generating a response or waiting for a tool confirmation.
 
 To avoid interrupting it, you can run the review in the standalone window instead.</source>
@@ -1268,144 +1268,144 @@ To avoid interrupting it, you can run the review in the standalone window instea
 为了避免打断它，您可以改在独立窗口中运行审查。</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1824"/>
+        <location filename="../../commitwindow.py" line="1844"/>
         <source>Review in Standalone Window</source>
         <translation>在独立窗口中审查</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1826"/>
+        <location filename="../../commitwindow.py" line="1846"/>
         <source>Abort current chat</source>
         <translation>中止当前聊天</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1873"/>
+        <location filename="../../commitwindow.py" line="1893"/>
         <source>&amp;Restore these files</source>
         <translation>还原选中文件(&amp;R)</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1874"/>
-        <location filename="../../commitwindow.py" line="1915"/>
+        <location filename="../../commitwindow.py" line="1894"/>
+        <location filename="../../commitwindow.py" line="1935"/>
         <source>&amp;Restore this file</source>
         <translation>还原此文件(&amp;R)</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1880"/>
+        <location filename="../../commitwindow.py" line="1900"/>
         <source>&amp;Checkout these files</source>
         <translation>检出这些文件(&amp;C)</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1881"/>
-        <location filename="../../commitwindow.py" line="1918"/>
+        <location filename="../../commitwindow.py" line="1901"/>
+        <location filename="../../commitwindow.py" line="1938"/>
         <source>&amp;Checkout this file</source>
         <translation>检出此文件(&amp;C)</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1886"/>
+        <location filename="../../commitwindow.py" line="1906"/>
         <source>&amp;Delete these files</source>
         <translation>删除这些文件(&amp;D)</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1887"/>
-        <location filename="../../commitwindow.py" line="1921"/>
+        <location filename="../../commitwindow.py" line="1907"/>
+        <location filename="../../commitwindow.py" line="1941"/>
         <source>&amp;Delete this file</source>
         <translation>删除此文件(&amp;D)</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1894"/>
+        <location filename="../../commitwindow.py" line="1914"/>
         <source>&amp;Hide these untracked files</source>
         <translation>隐藏这些未跟踪的文件(&amp;H)</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1895"/>
-        <location filename="../../commitwindow.py" line="1928"/>
+        <location filename="../../commitwindow.py" line="1915"/>
+        <location filename="../../commitwindow.py" line="1948"/>
         <source>&amp;Hide this untracked file</source>
         <translation>隐藏此未跟踪的文件(&amp;H)</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1904"/>
-        <location filename="../../commitwindow.py" line="1931"/>
+        <location filename="../../commitwindow.py" line="1924"/>
+        <location filename="../../commitwindow.py" line="1951"/>
         <source>&amp;Hide this directory</source>
         <translation>隐藏此目录(&amp;H)</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1934"/>
+        <location filename="../../commitwindow.py" line="1954"/>
         <source>External &amp;diff</source>
         <translation>外部工具查看diff(&amp;d)</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1937"/>
+        <location filename="../../commitwindow.py" line="1957"/>
         <source>&amp;Open Containing Folder</source>
         <translation>打开所在目录(&amp;O)</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="1939"/>
+        <location filename="../../commitwindow.py" line="1959"/>
         <source>&amp;Copy File Path</source>
         <translation>复制路径(&amp;C)</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="2011"/>
+        <location filename="../../commitwindow.py" line="2031"/>
         <source>Restore Files</source>
         <translation>还原文件</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="2013"/>
+        <location filename="../../commitwindow.py" line="2033"/>
         <source>Are you sure you want to restore the selected files?</source>
         <translation>确定要还原选定的文件吗？</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="2015"/>
+        <location filename="../../commitwindow.py" line="2035"/>
         <source>This will discard all local changes (both staged and unstaged) and restore files to HEAD state.</source>
         <translation>此操作将丢弃所有本地更改（包括已暂存和未暂存的更改），并将文件恢复至HEAD状态。</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="2019"/>
-        <location filename="../../commitwindow.py" line="2078"/>
-        <location filename="../../commitwindow.py" line="2175"/>
+        <location filename="../../commitwindow.py" line="2039"/>
+        <location filename="../../commitwindow.py" line="2098"/>
+        <location filename="../../commitwindow.py" line="2195"/>
         <source>Don&apos;t show this message again</source>
         <translation>不再显示此消息</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="2070"/>
+        <location filename="../../commitwindow.py" line="2090"/>
         <source>Checkout Files</source>
         <translation>检出文件</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="2072"/>
+        <location filename="../../commitwindow.py" line="2092"/>
         <source>Are you sure you want to checkout the selected files?</source>
         <translation>确定要检出选定的文件吗？</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="2074"/>
+        <location filename="../../commitwindow.py" line="2094"/>
         <source>This will discard unstaged changes.</source>
         <translation>此操作将丢弃未暂存的更改。</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="2167"/>
+        <location filename="../../commitwindow.py" line="2187"/>
         <source>Delete Files</source>
         <translation>删除文件</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="2169"/>
+        <location filename="../../commitwindow.py" line="2189"/>
         <source>Are you sure you want to delete the selected files?</source>
         <translation>确定要删除选定的文件吗？</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="2171"/>
+        <location filename="../../commitwindow.py" line="2191"/>
         <source>This will permanently delete the files from disk. This action cannot be undone.</source>
         <translation>此操作将永久删除选定的文件且无法撤销。</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="2225"/>
+        <location filename="../../commitwindow.py" line="2245"/>
         <source>Restore File Failed</source>
         <translation>还原文件失败</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="2234"/>
+        <location filename="../../commitwindow.py" line="2254"/>
         <source>Delete File Failed</source>
         <translation>删除文件失败</translation>
     </message>
     <message>
-        <location filename="../../commitwindow.py" line="2504"/>
+        <location filename="../../commitwindow.py" line="2524"/>
         <source>Local time is not synchronized with the network time</source>
         <translation>本地时间与标准时间不同步</translation>
     </message>
@@ -1508,115 +1508,120 @@ To avoid interrupting it, you can run the review in the standalone window instea
 <context>
     <name>DiffView</name>
     <message>
-        <location filename="../../diffview.py" line="248"/>
+        <location filename="../../diffview.py" line="255"/>
         <source>External &amp;diff</source>
         <translation>外部工具查看diff(&amp;d)</translation>
     </message>
     <message>
-        <location filename="../../diffview.py" line="252"/>
+        <location filename="../../diffview.py" line="259"/>
         <source>&amp;Copy path</source>
         <translation>复制路径(&amp;C)</translation>
     </message>
     <message>
-        <location filename="../../diffview.py" line="266"/>
+        <location filename="../../diffview.py" line="273"/>
         <source>&amp;Open Containing Folder</source>
         <translation>打开所在目录(&amp;O)</translation>
     </message>
     <message>
-        <location filename="../../diffview.py" line="270"/>
+        <location filename="../../diffview.py" line="277"/>
         <source>&amp;Log this file</source>
         <translation>查看此文件记录(&amp;L)</translation>
     </message>
     <message>
-        <location filename="../../diffview.py" line="279"/>
-        <location filename="../../diffview.py" line="629"/>
+        <location filename="../../diffview.py" line="286"/>
+        <location filename="../../diffview.py" line="649"/>
         <source>&amp;Restore this file</source>
         <translation>还原此文件(&amp;R)</translation>
     </message>
     <message>
-        <location filename="../../diffview.py" line="628"/>
+        <location filename="../../diffview.py" line="597"/>
+        <source>Failed to start the external diff tool: %s</source>
+        <translation>启动外部diff工具失败：%s</translation>
+    </message>
+    <message>
+        <location filename="../../diffview.py" line="648"/>
         <source>&amp;Restore these files</source>
         <translation>还原选中文件(&amp;R)</translation>
     </message>
     <message>
-        <location filename="../../diffview.py" line="827"/>
-        <location filename="../../diffview.py" line="835"/>
+        <location filename="../../diffview.py" line="868"/>
+        <location filename="../../diffview.py" line="876"/>
         <source>Author: </source>
         <translation>作者： </translation>
     </message>
     <message>
-        <location filename="../../diffview.py" line="831"/>
+        <location filename="../../diffview.py" line="872"/>
         <source>Committer: </source>
         <translation>提交者： </translation>
     </message>
     <message>
-        <location filename="../../diffview.py" line="835"/>
+        <location filename="../../diffview.py" line="876"/>
         <source>You</source>
         <translation>你</translation>
     </message>
     <message>
-        <location filename="../../diffview.py" line="837"/>
+        <location filename="../../diffview.py" line="878"/>
         <source>Commit: </source>
         <translation>记录：</translation>
     </message>
     <message>
-        <location filename="../../diffview.py" line="841"/>
+        <location filename="../../diffview.py" line="882"/>
         <source>Parent: </source>
         <translation>父提交：</translation>
     </message>
     <message>
-        <location filename="../../diffview.py" line="823"/>
-        <location filename="../../diffview.py" line="924"/>
+        <location filename="../../diffview.py" line="864"/>
+        <location filename="../../diffview.py" line="965"/>
         <source>Comments</source>
         <translation>记录信息</translation>
     </message>
     <message>
-        <location filename="../../diffview.py" line="856"/>
+        <location filename="../../diffview.py" line="897"/>
         <source>Child: </source>
         <translation>子提交：</translation>
     </message>
     <message>
-        <location filename="../../diffview.py" line="803"/>
+        <location filename="../../diffview.py" line="844"/>
         <source>Local uncommitted changes, not checked in to index</source>
         <translation>本地未提交的改动，未检入索引</translation>
     </message>
     <message>
-        <location filename="../../diffview.py" line="806"/>
+        <location filename="../../diffview.py" line="847"/>
         <source>Local changes checked in to index but not committed</source>
         <translation>已检入到索引但未提交的本地改动</translation>
     </message>
     <message>
-        <location filename="../../diffview.py" line="272"/>
+        <location filename="../../diffview.py" line="279"/>
         <source>&amp;Blame this file</source>
         <translation>Blame此文件(&amp;B)</translation>
     </message>
     <message>
-        <location filename="../../diffview.py" line="274"/>
+        <location filename="../../diffview.py" line="281"/>
         <source>Blame parent commit</source>
         <translation>Blame父记录</translation>
     </message>
     <message>
-        <location filename="../../diffview.py" line="581"/>
+        <location filename="../../diffview.py" line="602"/>
         <source>The external diff tool crashed!</source>
         <translation>外部diff工具崩溃了！</translation>
     </message>
     <message>
-        <location filename="../../diffview.py" line="253"/>
+        <location filename="../../diffview.py" line="260"/>
         <source>As &amp;seen</source>
         <translation>相对路径(&amp;S)</translation>
     </message>
     <message>
-        <location filename="../../diffview.py" line="255"/>
+        <location filename="../../diffview.py" line="262"/>
         <source>As &amp;absolute</source>
         <translation>绝对路径(&amp;A)</translation>
     </message>
     <message>
-        <location filename="../../diffview.py" line="257"/>
+        <location filename="../../diffview.py" line="264"/>
         <source>As &amp;Windows</source>
         <translation>Windows路径(&amp;W)</translation>
     </message>
     <message>
-        <location filename="../../diffview.py" line="261"/>
+        <location filename="../../diffview.py" line="268"/>
         <source>As W&amp;indows absolute</source>
         <translation>Windows绝对路径(&amp;I)</translation>
     </message>
@@ -1685,42 +1690,42 @@ To avoid interrupting it, you can run the review in the standalone window instea
 <context>
     <name>GitMergetoolHandler</name>
     <message>
-        <location filename="../../resolver/handlers/mergetool.py" line="86"/>
+        <location filename="../../resolver/handlers/mergetool.py" line="95"/>
         <source>No merge tool is configured</source>
         <translation>未配置合并工具</translation>
     </message>
     <message>
-        <location filename="../../resolver/handlers/mergetool.py" line="144"/>
+        <location filename="../../resolver/handlers/mergetool.py" line="146"/>
         <source>Launching merge tool: {0}</source>
         <translation>启动合并工具：{0}</translation>
     </message>
     <message>
-        <location filename="../../resolver/handlers/mergetool.py" line="172"/>
+        <location filename="../../resolver/handlers/mergetool.py" line="186"/>
         <source>Deleted merge conflict</source>
         <translation>已删除的合并冲突</translation>
     </message>
     <message>
-        <location filename="../../resolver/handlers/mergetool.py" line="193"/>
+        <location filename="../../resolver/handlers/mergetool.py" line="207"/>
         <source>Symlink conflict</source>
         <translation>符号链接冲突</translation>
     </message>
     <message>
-        <location filename="../../resolver/handlers/mergetool.py" line="228"/>
+        <location filename="../../resolver/handlers/mergetool.py" line="156"/>
         <source>Failed to start the merge tool</source>
         <translation>无法启动合并工具</translation>
     </message>
     <message>
-        <location filename="../../resolver/handlers/mergetool.py" line="251"/>
+        <location filename="../../resolver/handlers/mergetool.py" line="249"/>
         <source>Merge tool failed</source>
         <translation>合并工具失败</translation>
     </message>
     <message>
-        <location filename="../../resolver/handlers/mergetool.py" line="258"/>
+        <location filename="../../resolver/handlers/mergetool.py" line="256"/>
         <source>Resolved {path}</source>
         <translation>已解决 {path}</translation>
     </message>
     <message>
-        <location filename="../../resolver/handlers/mergetool.py" line="263"/>
+        <location filename="../../resolver/handlers/mergetool.py" line="261"/>
         <source>Resolved with merge tool</source>
         <translation>使用合并工具解决</translation>
     </message>
@@ -2057,12 +2062,12 @@ To avoid interrupting it, you can run the review in the standalone window instea
         <translation>回滚记录(&amp;V)</translation>
     </message>
     <message>
-        <location filename="../../logview.py" line="1680"/>
+        <location filename="../../logview.py" line="1684"/>
         <source>Local changes checked in to index but not committed</source>
         <translation>已检入到索引但未提交的本地改动</translation>
     </message>
     <message>
-        <location filename="../../logview.py" line="1709"/>
+        <location filename="../../logview.py" line="1713"/>
         <source>Local uncommitted changes, not checked in to index</source>
         <translation>本地未提交的改动，未检入索引</translation>
     </message>
@@ -2199,32 +2204,32 @@ Make sure you understand the implications before proceeding.</source>
 {0}</translation>
     </message>
     <message>
-        <location filename="../../logview.py" line="1756"/>
+        <location filename="../../logview.py" line="1760"/>
         <source>Performance Issue Detected</source>
         <translation>检测到性能问题</translation>
     </message>
     <message>
-        <location filename="../../logview.py" line="1758"/>
+        <location filename="../../logview.py" line="1762"/>
         <source>Git log retrieval is taking longer than expected ({0} seconds).</source>
         <translation>Git日志检索耗时超过预期（{0} 秒）。</translation>
     </message>
     <message>
-        <location filename="../../logview.py" line="1760"/>
+        <location filename="../../logview.py" line="1764"/>
         <source>Disabling &apos;Detect Local Changes&apos; can significantly improve performance. </source>
         <translation>禁用“检测本地更改”可以显著提高性能。</translation>
     </message>
     <message>
-        <location filename="../../logview.py" line="1761"/>
+        <location filename="../../logview.py" line="1765"/>
         <source>This feature checks for uncommitted changes, which can be slow in large repositories.</source>
         <translation>此功能会检查未提交的更改，在大型仓库中可能会很慢。</translation>
     </message>
     <message>
-        <location filename="../../logview.py" line="1762"/>
+        <location filename="../../logview.py" line="1766"/>
         <source>Would you like to disable this feature now?</source>
         <translation>您想现在禁用此功能吗？</translation>
     </message>
     <message>
-        <location filename="../../logview.py" line="1766"/>
+        <location filename="../../logview.py" line="1770"/>
         <source>About this setting:
 - When enabled, Git checks for local changes that haven&apos;t been committed
 - This allows you to see uncommitted changes in the log view
@@ -2241,45 +2246,45 @@ Settings → Commit → Detect Local Changes</source>
 设置 → 提交 → 检测本地更改</translation>
     </message>
     <message>
-        <location filename="../../logview.py" line="1775"/>
+        <location filename="../../logview.py" line="1779"/>
         <source>Don&apos;t show this message again</source>
         <translation>不再显示此消息</translation>
     </message>
     <message>
-        <location filename="../../logview.py" line="2399"/>
+        <location filename="../../logview.py" line="2403"/>
         <source>Loading commits, please wait...</source>
         <translation>正在加载记录，请稍候…</translation>
     </message>
     <message>
-        <location filename="../../logview.py" line="2402"/>
+        <location filename="../../logview.py" line="2406"/>
         <source>No commits found for the current filter. Try adjusting your filter criteria.</source>
         <translation>未找到符合当前筛选条件的提交，请尝试调整筛选条件。</translation>
     </message>
     <message>
-        <location filename="../../logview.py" line="2407"/>
+        <location filename="../../logview.py" line="2411"/>
         <source>No commits found. You may need to increase the &quot;Max Commits&quot; setting or disable &quot;Composite Mode&quot;.</source>
         <translation>未找到记录。您可能需要增加“最大记录数”设置或禁用“聚合模式”。</translation>
     </message>
     <message>
-        <location filename="../../logview.py" line="2985"/>
+        <location filename="../../logview.py" line="2989"/>
         <source>... and {0} more commits</source>
         <translation>...以及另外{0}条提交</translation>
     </message>
     <message>
-        <location filename="../../logview.py" line="3196"/>
-        <location filename="../../logview.py" line="3206"/>
-        <location filename="../../logview.py" line="3234"/>
-        <location filename="../../logview.py" line="3242"/>
+        <location filename="../../logview.py" line="3200"/>
+        <location filename="../../logview.py" line="3210"/>
+        <location filename="../../logview.py" line="3238"/>
+        <location filename="../../logview.py" line="3246"/>
         <source>Cherry-pick Failed</source>
         <translation>拣选失败</translation>
     </message>
     <message>
-        <location filename="../../logview.py" line="3197"/>
+        <location filename="../../logview.py" line="3201"/>
         <source>Invalid drag data format.</source>
         <translation>拖拽数据格式无效。</translation>
     </message>
     <message>
-        <location filename="../../logview.py" line="3207"/>
+        <location filename="../../logview.py" line="3211"/>
         <source>Cannot cherry-pick commits from a different repository.
 
 Source: {0}
@@ -2290,12 +2295,12 @@ Target: {1}</source>
 目标：{1}</translation>
     </message>
     <message>
-        <location filename="../../logview.py" line="3235"/>
+        <location filename="../../logview.py" line="3239"/>
         <source>Cannot cherry-pick commits to the same branch.</source>
         <translation>无法将提交拣选到同一个分支。</translation>
     </message>
     <message>
-        <location filename="../../logview.py" line="3243"/>
+        <location filename="../../logview.py" line="3247"/>
         <source>The target branch &apos;{0}&apos; is not checked out.
 
 Please checkout the branch first.</source>
@@ -2304,25 +2309,25 @@ Please checkout the branch first.</source>
 请先检出该分支。</translation>
     </message>
     <message>
-        <location filename="../../logview.py" line="3365"/>
+        <location filename="../../logview.py" line="3369"/>
         <source>Unknown error</source>
         <translation>未知错误</translation>
     </message>
     <message>
-        <location filename="../../logview.py" line="3348"/>
-        <location filename="../../logview.py" line="3367"/>
-        <location filename="../../logview.py" line="3378"/>
+        <location filename="../../logview.py" line="3352"/>
+        <location filename="../../logview.py" line="3371"/>
+        <location filename="../../logview.py" line="3382"/>
         <source>Apply Changes Failed</source>
         <translation>应用改动失败</translation>
     </message>
     <message>
-        <location filename="../../logview.py" line="3349"/>
+        <location filename="../../logview.py" line="3353"/>
         <source>No changes found to apply.</source>
         <translation>未找到可应用的改动。</translation>
     </message>
     <message>
-        <location filename="../../logview.py" line="3368"/>
-        <location filename="../../logview.py" line="3379"/>
+        <location filename="../../logview.py" line="3372"/>
+        <location filename="../../logview.py" line="3383"/>
         <source>Failed to apply local changes:
 
 {0}</source>
@@ -2408,192 +2413,197 @@ Please checkout the branch first.</source>
         <translation>编辑(&amp;E)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="210"/>
+        <location filename="../../mainwindow.ui" line="211"/>
         <source>&amp;Assistant</source>
         <translation>助手(&amp;A)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="241"/>
+        <location filename="../../mainwindow.ui" line="242"/>
         <source>&amp;About QGitc</source>
         <translation>关于QGitc(&amp;A)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="249"/>
+        <location filename="../../mainwindow.ui" line="250"/>
         <source>&amp;Preferences...</source>
         <translation>首选项(&amp;P)...</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="254"/>
+        <location filename="../../mainwindow.ui" line="255"/>
         <source>Ignore whitespace changes</source>
         <translation>忽略空白改动</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="262"/>
+        <location filename="../../mainwindow.ui" line="263"/>
         <source>&amp;Visualize whitespace</source>
         <translation>显示空白字符(&amp;V)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="270"/>
+        <location filename="../../mainwindow.ui" line="271"/>
         <source>At &amp;end of line</source>
         <translation>行末(&amp;E)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="278"/>
+        <location filename="../../mainwindow.ui" line="279"/>
         <source>&amp;All</source>
         <translation>全部(&amp;A)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="286"/>
+        <location filename="../../mainwindow.ui" line="287"/>
         <source>&amp;None</source>
         <translation>无(&amp;N)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="294"/>
+        <location filename="../../mainwindow.ui" line="295"/>
         <source>&amp;Copy</source>
         <translation>复制(&amp;C)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="305"/>
+        <location filename="../../mainwindow.ui" line="306"/>
         <source>Select &amp;All</source>
         <translation>全选(&amp;A)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="316"/>
+        <location filename="../../mainwindow.ui" line="317"/>
         <source>&amp;Find</source>
         <translation>查找(&amp;F)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="327"/>
+        <location filename="../../mainwindow.ui" line="328"/>
         <source>&amp;Compare Mode</source>
         <translation>比较模式(&amp;C)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="372"/>
+        <location filename="../../mainwindow.ui" line="373"/>
         <source>&amp;Reload Repository</source>
         <translation>重新加载仓库(&amp;R)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="375"/>
+        <location filename="../../mainwindow.ui" line="376"/>
         <source>F5</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="383"/>
+        <location filename="../../mainwindow.ui" line="384"/>
         <source>Full Commit &amp;Message</source>
         <translation>完整的记录消息(&amp;M)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="388"/>
+        <location filename="../../mainwindow.ui" line="389"/>
         <source>Find &amp;Next</source>
         <translation>查找下一个(&amp;N)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="391"/>
+        <location filename="../../mainwindow.ui" line="392"/>
         <source>F3</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="396"/>
+        <location filename="../../mainwindow.ui" line="397"/>
         <source>Find &amp;Previous</source>
         <translation>查找上一个(&amp;P)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="399"/>
+        <location filename="../../mainwindow.ui" line="400"/>
         <source>Shift+F3</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="404"/>
+        <location filename="../../mainwindow.ui" line="405"/>
         <source>Copy Plain &amp;Text</source>
         <translation>复制纯文本(&amp;T)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="407"/>
+        <location filename="../../mainwindow.ui" line="408"/>
         <source>Ctrl+Shift+C</source>
         <translation>Ctrl+Shift+C</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="415"/>
+        <location filename="../../mainwindow.ui" line="416"/>
         <source>Com&amp;posite Mode</source>
         <translation>聚合模式(&amp;P)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="420"/>
+        <location filename="../../mainwindow.ui" line="421"/>
         <source>&amp;Commit...</source>
         <translation>提交(&amp;C)...</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="425"/>
+        <location filename="../../mainwindow.ui" line="426"/>
+        <source>&amp;Update Repositories...</source>
+        <translation>更新仓库(&amp;R)...</translation>
+    </message>
+    <message>
+        <location filename="../../mainwindow.ui" line="431"/>
         <source>Chat</source>
         <translation>对话</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="428"/>
+        <location filename="../../mainwindow.ui" line="434"/>
         <source>Ctrl+Alt+I</source>
         <translation>Ctrl+Alt+I</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="433"/>
+        <location filename="../../mainwindow.ui" line="439"/>
         <source>Code &amp;Review...</source>
         <translation>代码审查(&amp;R)...</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="438"/>
+        <location filename="../../mainwindow.ui" line="444"/>
         <source>&amp;Branch Compare...</source>
         <translation>分支比较&amp;B)...</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="443"/>
+        <location filename="../../mainwindow.ui" line="449"/>
         <source>Cherry-&amp;Pick...</source>
         <translation>Cherry-&amp;Pick...</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="448"/>
+        <location filename="../../mainwindow.ui" line="454"/>
         <source>Change Commit &amp;Author...</source>
         <translation>更改记录作者(&amp;A)...</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="279"/>
+        <location filename="../../mainwindow.py" line="282"/>
         <source>Choose repository directory</source>
         <translation>选择仓库目录</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="288"/>
+        <location filename="../../mainwindow.py" line="291"/>
         <source>The directory you choosen is not a git repository!</source>
         <translation>您选择的目录不是一个有效的Git仓库！</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="312"/>
+        <location filename="../../mainwindow.py" line="315"/>
         <source>&apos;{0}&apos; is not a git repository</source>
         <translation>&apos;{0}&apos;不是一个有效的Git仓库</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="436"/>
+        <location filename="../../mainwindow.py" line="439"/>
         <source>Please provide a query after @ai</source>
         <translation>请在 @ai 后提供查询项</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="688"/>
+        <location filename="../../mainwindow.py" line="691"/>
         <source>Branch A:</source>
         <translation>分支A：</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="689"/>
+        <location filename="../../mainwindow.py" line="692"/>
         <source>Branch B:</source>
         <translation>分支B：</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="852"/>
+        <location filename="../../mainwindow.py" line="855"/>
         <source>Code Review</source>
         <translation>代码审查</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="853"/>
+        <location filename="../../mainwindow.py" line="856"/>
         <source>AI chat is busy.</source>
         <translation>AI 聊天繁忙。</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="855"/>
+        <location filename="../../mainwindow.py" line="858"/>
         <source>The chat is currently generating a response or waiting for a tool confirmation.
 
 To avoid interrupting it, you can run the review in the standalone window instead.</source>
@@ -2602,32 +2612,32 @@ To avoid interrupting it, you can run the review in the standalone window instea
 为了避免打断它，您可以改为在独立窗口中运行审查。</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="859"/>
+        <location filename="../../mainwindow.py" line="862"/>
         <source>Review in Standalone Window</source>
         <translation>在独立窗口中审查</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="861"/>
+        <location filename="../../mainwindow.py" line="864"/>
         <source>Abort current chat</source>
         <translation>中止当前聊天</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="887"/>
+        <location filename="../../mainwindow.py" line="890"/>
         <source>Please select a commit first.</source>
         <translation>请先行规则一条记录。</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="676"/>
+        <location filename="../../mainwindow.py" line="679"/>
         <source>Branch</source>
         <translation>分支</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="338"/>
+        <location filename="../../mainwindow.ui" line="339"/>
         <source>Show &amp;graph</source>
         <translation>显示分支图(&amp;G)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="343"/>
+        <location filename="../../mainwindow.ui" line="344"/>
         <source>About &amp;Qt</source>
         <translation>关于&amp;Qt</translation>
     </message>
@@ -2652,22 +2662,22 @@ To avoid interrupting it, you can run the review in the standalone window instea
         <translation>子仓库：</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="297"/>
+        <location filename="../../mainwindow.ui" line="298"/>
         <source>Ctrl+C</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="308"/>
+        <location filename="../../mainwindow.ui" line="309"/>
         <source>Ctrl+A</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="319"/>
+        <location filename="../../mainwindow.ui" line="320"/>
         <source>Ctrl+F</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="230"/>
+        <location filename="../../mainwindow.ui" line="231"/>
         <source>Close &amp;Window</source>
         <translation>关闭窗口(&amp;W)</translation>
     </message>
@@ -2677,7 +2687,7 @@ To avoid interrupting it, you can run the review in the standalone window instea
         <translation>复制到冲突记录(&amp;L)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="351"/>
+        <location filename="../../mainwindow.ui" line="352"/>
         <source>Ctrl+D</source>
         <translation></translation>
     </message>
@@ -2697,27 +2707,27 @@ To avoid interrupting it, you can run the review in the standalone window instea
         <translation>Git(&amp;G)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="348"/>
+        <location filename="../../mainwindow.ui" line="349"/>
         <source>From Current &amp;View</source>
         <translation>当前Log视图(&amp;V)</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="356"/>
+        <location filename="../../mainwindow.ui" line="357"/>
         <source>From &amp;A</source>
         <translation>&amp;A分支</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="359"/>
+        <location filename="../../mainwindow.ui" line="360"/>
         <source>Ctrl+1</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="364"/>
+        <location filename="../../mainwindow.ui" line="365"/>
         <source>From &amp;B</source>
         <translation>&amp;B分支</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.ui" line="367"/>
+        <location filename="../../mainwindow.ui" line="368"/>
         <source>Ctrl+2</source>
         <translation></translation>
     </message>
@@ -3234,251 +3244,301 @@ Please checkout the branch first.</source>
         <translation>记录窗口状态(&amp;R)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="210"/>
-        <location filename="../../preferences.ui" line="358"/>
+        <location filename="../../preferences.ui" line="209"/>
+        <source>Pull strategy:</source>
+        <translation>拉取策略：</translation>
+    </message>
+    <message>
+        <location filename="../../preferences.ui" line="237"/>
+        <location filename="../../preferences.ui" line="385"/>
         <source>Diff view</source>
         <translation>Diff视图</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="218"/>
+        <location filename="../../preferences.ui" line="245"/>
         <source>&amp;Visualize whitespace</source>
         <translation>显示空白字符(&amp;V)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="225"/>
+        <location filename="../../preferences.ui" line="252"/>
         <source>&amp;Tab size:</source>
         <translation>Tab宽度(&amp;T)：</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="265"/>
+        <location filename="../../preferences.ui" line="292"/>
         <source>&amp;Ignore whitespace:</source>
         <translation>忽略空白改动(&amp;I)：</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="276"/>
+        <location filename="../../preferences.ui" line="303"/>
         <source>None</source>
         <translation>无</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="281"/>
+        <location filename="../../preferences.ui" line="308"/>
         <source>At end of line</source>
         <translation>行末</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="81"/>
-        <location filename="../../preferences.ui" line="286"/>
+        <location filename="../../preferences.py" line="89"/>
+        <location filename="../../preferences.ui" line="313"/>
         <source>All</source>
         <translation>全部</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="340"/>
+        <location filename="../../preferences.ui" line="367"/>
         <source>&amp;Fonts</source>
         <translation>字体(&amp;F)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="346"/>
+        <location filename="../../preferences.ui" line="373"/>
         <source>Log view</source>
         <translation>日志视图</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="384"/>
+        <location filename="../../preferences.ui" line="411"/>
         <source>Co&amp;mmit</source>
         <translation>记录(&amp;M)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="390"/>
+        <location filename="../../preferences.ui" line="417"/>
         <source>Color</source>
         <translation>颜色</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="409"/>
+        <location filename="../../preferences.ui" line="436"/>
         <source>Branch &amp;B:</source>
         <translation>分支&amp;B：</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="419"/>
+        <location filename="../../preferences.ui" line="446"/>
         <source>Branch &amp;A:</source>
         <translation>分支&amp;A：</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="466"/>
-        <location filename="../../preferences.ui" line="445"/>
+        <location filename="../../preferences.py" line="515"/>
+        <location filename="../../preferences.ui" line="472"/>
         <source>Links</source>
         <translation>链接</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="945"/>
+        <location filename="../../preferences.ui" line="972"/>
         <source>&amp;LLM</source>
         <translation>大语言模型(&amp;L)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="554"/>
+        <location filename="../../preferences.ui" line="581"/>
         <source>Tools</source>
         <translation>工具</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="576"/>
-        <location filename="../../preferences.ui" line="1457"/>
+        <location filename="../../preferences.ui" line="603"/>
+        <location filename="../../preferences.ui" line="1484"/>
         <source>&amp;Add</source>
         <translation>添加(&amp;A)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="583"/>
+        <location filename="../../preferences.ui" line="610"/>
         <source>&amp;Delete</source>
         <translation>删除(&amp;D)</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="82"/>
+        <location filename="../../preferences.py" line="90"/>
         <source>1 Year</source>
         <translation>1年</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="83"/>
+        <location filename="../../preferences.py" line="91"/>
         <source>2 Years</source>
         <translation>2年</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="84"/>
+        <location filename="../../preferences.py" line="92"/>
         <source>3 Years</source>
         <translation>3年</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="85"/>
+        <location filename="../../preferences.py" line="93"/>
         <source>5 Years</source>
         <translation>5年</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="324"/>
+        <location filename="../../preferences.py" line="332"/>
         <source>Critical</source>
         <translation>严重</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="325"/>
+        <location filename="../../preferences.py" line="333"/>
         <source>Error</source>
         <translation>错误</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="326"/>
+        <location filename="../../preferences.py" line="334"/>
         <source>Warning</source>
         <translation>警告</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="327"/>
+        <location filename="../../preferences.py" line="335"/>
         <source>Info</source>
         <translation>信息</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="328"/>
+        <location filename="../../preferences.py" line="336"/>
         <source>Debug</source>
         <translation>调试</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="335"/>
+        <location filename="../../preferences.py" line="343"/>
         <source>Auto</source>
         <translation>自动</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="336"/>
+        <location filename="../../preferences.py" line="344"/>
         <source>Light</source>
         <translation>浅色</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="337"/>
+        <location filename="../../preferences.py" line="345"/>
         <source>Dark</source>
         <translation>深色</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="533"/>
-        <location filename="../../preferences.py" line="826"/>
-        <location filename="../../preferences.py" line="834"/>
+        <location filename="../../preferences.py" line="387"/>
+        <source>rebase and autostash</source>
+        <translation>rebase 并自动暂存本地修改</translation>
+    </message>
+    <message>
+        <location filename="../../preferences.py" line="388"/>
+        <source>Stashes local changes before rebasing onto the upstream commits, then restores them.</source>
+        <translation>变基前自动暂存本地修改，更新完成后再恢复。</translation>
+    </message>
+    <message>
+        <location filename="../../preferences.py" line="391"/>
+        <source>rebase</source>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="../../preferences.py" line="392"/>
+        <source>Replays the local commits on top of the upstream commits.</source>
+        <translation>把本地提交重放到上游提交之后。</translation>
+    </message>
+    <message>
+        <location filename="../../preferences.py" line="395"/>
+        <source>merge</source>
+        <translation>合并</translation>
+    </message>
+    <message>
+        <location filename="../../preferences.py" line="396"/>
+        <source>Merges the upstream commits with a merge commit.</source>
+        <translation>用合并提交合并上游的提交。</translation>
+    </message>
+    <message>
+        <location filename="../../preferences.py" line="398"/>
+        <source>fast-forward only</source>
+        <translation>仅快进</translation>
+    </message>
+    <message>
+        <location filename="../../preferences.py" line="399"/>
+        <source>Fails unless the branch can fast-forward.</source>
+        <translation>只有能快进时才更新，否则失败。</translation>
+    </message>
+    <message>
+        <location filename="../../preferences.py" line="416"/>
+        <source>How &quot;Update Repositories&quot; integrates the fetched commits.</source>
+        <translation>“更新仓库”如何整合抓取的提交。</translation>
+    </message>
+    <message>
+        <location filename="../../preferences.py" line="582"/>
+        <location filename="../../preferences.py" line="875"/>
+        <location filename="../../preferences.py" line="883"/>
         <source>Logout</source>
         <translation>注销</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="533"/>
-        <location filename="../../preferences.py" line="829"/>
+        <location filename="../../preferences.py" line="582"/>
+        <location filename="../../preferences.py" line="878"/>
         <source>Login</source>
         <translation>登录</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="555"/>
+        <location filename="../../preferences.py" line="604"/>
         <source>Read-only</source>
         <translation>只读</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="557"/>
+        <location filename="../../preferences.py" line="606"/>
         <source>Read &amp; write</source>
         <translation>读写</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="559"/>
+        <location filename="../../preferences.py" line="608"/>
         <source>Confirm all</source>
         <translation>全部确认</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="561"/>
+        <location filename="../../preferences.py" line="610"/>
         <source>Full auto</source>
         <translation>全自动</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="714"/>
-        <location filename="../../preferences.ui" line="1287"/>
+        <location filename="../../preferences.py" line="763"/>
+        <location filename="../../preferences.ui" line="1314"/>
         <source>Commit Actions</source>
         <translation>提交动作</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="844"/>
+        <location filename="../../preferences.py" line="893"/>
         <source>System Default</source>
         <translation>系统默认</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="845"/>
+        <location filename="../../preferences.py" line="894"/>
         <source>English</source>
         <translation>英语</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="846"/>
+        <location filename="../../preferences.py" line="895"/>
         <source>Simplified Chinese</source>
         <translation>简体中文</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="142"/>
+        <location filename="../../preferences.py" line="150"/>
         <source>Please select one row at least to delete.</source>
         <translation>请至少选择一行来删除。</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="147"/>
+        <location filename="../../preferences.py" line="155"/>
         <source>You have selected more than one record, do you really want delete all of them?</source>
         <translation>您选择超过了一条记录，是否全部都要删除？</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="162"/>
+        <location filename="../../preferences.py" line="170"/>
         <source>The suffix you specify is already exists.</source>
         <translation>此后缀已经添加过了。</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="560"/>
+        <location filename="../../preferences.ui" line="587"/>
         <source>You must add the tool to git config mergetool/difftool section to make it works.</source>
         <translation>您必需将“工具”添加到git配置文件的mergetool/difftool配置项以使其可用。</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="548"/>
+        <location filename="../../preferences.ui" line="575"/>
         <source>&amp;Tools</source>
         <translation>工具(&amp;T)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="456"/>
+        <location filename="../../preferences.ui" line="483"/>
         <source>Use global settings when no match current setting</source>
         <translation>当前设置项无法匹配时使用全局设置</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="459"/>
+        <location filename="../../preferences.ui" line="486"/>
         <source>Fallbac&amp;k to Global</source>
         <translation>使用全局配置(&amp;K)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="466"/>
-        <location filename="../../preferences.ui" line="1305"/>
+        <location filename="../../preferences.ui" line="493"/>
+        <location filename="../../preferences.ui" line="1332"/>
         <source>&amp;Edit Global</source>
         <translation>编辑全局配置(&amp;E)</translation>
     </message>
@@ -3523,12 +3583,12 @@ Please checkout the branch first.</source>
         <translation>发送使用数据</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="309"/>
+        <location filename="../../preferences.ui" line="336"/>
         <source>Show parent and child</source>
         <translation>显示父子记录</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="316"/>
+        <location filename="../../preferences.ui" line="343"/>
         <source>Sort files by name</source>
         <translation>按文件名排序</translation>
     </message>
@@ -3538,278 +3598,278 @@ Please checkout the branch first.</source>
         <translation>文件换行符转换时提醒</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="491"/>
+        <location filename="../../preferences.ui" line="518"/>
         <source>Composite Mode</source>
         <translation>聚合模式</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="499"/>
+        <location filename="../../preferences.ui" line="526"/>
         <source>Max Commits:</source>
         <translation>最大记录数：</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="524"/>
+        <location filename="../../preferences.ui" line="551"/>
         <source>Detect Local Changes</source>
         <translation>检测本地更改</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="603"/>
+        <location filename="../../preferences.ui" line="630"/>
         <source>&lt;a href=&apos;#config&apos;&gt;Config imgdiff as tool for diff or merge&lt;/a&gt;</source>
         <translation>&lt;a href=&apos;#config&apos;&gt;将imgdiff配置为diff和merge工具&lt;/a&gt;</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="612"/>
+        <location filename="../../preferences.ui" line="639"/>
         <source>Diff</source>
         <translation>Diff</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="633"/>
-        <location filename="../../preferences.ui" line="791"/>
+        <location filename="../../preferences.ui" line="660"/>
+        <location filename="../../preferences.ui" line="818"/>
         <source>Name:</source>
         <translation>名称:</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="640"/>
+        <location filename="../../preferences.ui" line="667"/>
         <source>Specify diff tool name or choose default one</source>
         <translation>指定diff工具的名称或从默认列表选择一个</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="752"/>
-        <location filename="../../preferences.ui" line="910"/>
+        <location filename="../../preferences.ui" line="779"/>
+        <location filename="../../preferences.ui" line="937"/>
         <source>Command:</source>
         <translation>命令行:</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="759"/>
+        <location filename="../../preferences.ui" line="786"/>
         <source>The command line and arguments, for example:
 imgdiff &quot;$LOCAL&quot; &quot;$REMOTE&quot;</source>
         <translation>命令行路径和参数，比如：
 imgdiff &quot;$LOCAL&quot; &quot;$REMOTE&quot;</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="770"/>
+        <location filename="../../preferences.ui" line="797"/>
         <source>Merge</source>
         <translation>合并</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="798"/>
+        <location filename="../../preferences.ui" line="825"/>
         <source>Specify merge tool name or choose default one</source>
         <translation>指定merge工具的名称或从默认列表选择一个</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="917"/>
+        <location filename="../../preferences.ui" line="944"/>
         <source>The command line and arguments, for example:
 imgdiff &quot;$BASE&quot; &quot;$LOCAL&quot; &quot;$REMOTE&quot; -o &quot;$MERGED&quot;</source>
         <translation>命令行路径和参数，比如：
 imgdiff &quot;$BASE&quot; &quot;$LOCAL&quot; &quot;$REMOTE&quot; -o &quot;$MERGED&quot;</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="959"/>
+        <location filename="../../preferences.ui" line="986"/>
         <source>Manage Providers...</source>
         <translation>管理提供商...</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="984"/>
+        <location filename="../../preferences.ui" line="1011"/>
         <source>GitHub Copilot</source>
         <translation>GitHub Copilot</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="992"/>
+        <location filename="../../preferences.ui" line="1019"/>
         <source>Account:</source>
         <translation>账号：</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1024"/>
+        <location filename="../../preferences.ui" line="1051"/>
         <source>AI Assistant</source>
         <translation>AI助手</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1032"/>
+        <location filename="../../preferences.ui" line="1059"/>
         <source>Default Model:</source>
         <translation>默认模型：</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1079"/>
+        <location filename="../../preferences.ui" line="1106"/>
         <source>Max Tokens:</source>
         <translation>最大词元数：</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1099"/>
+        <location filename="../../preferences.ui" line="1126"/>
         <source>Temperature:</source>
         <translation>温度：</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1136"/>
+        <location filename="../../preferences.ui" line="1163"/>
         <source>Enable reasoning</source>
         <translation>启用推理</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1160"/>
+        <location filename="../../preferences.ui" line="1187"/>
         <source>Tool Execution:</source>
         <translation>工具执行：</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1194"/>
+        <location filename="../../preferences.ui" line="1221"/>
         <source>Files to Exclude:</source>
         <translation>要排除的文件：</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1201"/>
+        <location filename="../../preferences.ui" line="1228"/>
         <source>Specify the file extensions to exclude for code review or generate commit message</source>
         <translation>指定要给代码审查或生成提交消息排除的文件扩展名</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1204"/>
+        <location filename="../../preferences.ui" line="1231"/>
         <source>e.g. .ts, .ui</source>
         <translation>比如：.ts, .ui</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1274"/>
+        <location filename="../../preferences.ui" line="1301"/>
         <source>Use network time for commit datetime</source>
         <translation>commit时使用网络时间</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1277"/>
+        <location filename="../../preferences.ui" line="1304"/>
         <source>Use Network Time</source>
         <translation>使用网络时间</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1298"/>
+        <location filename="../../preferences.ui" line="1325"/>
         <source>Use &amp;Global</source>
         <translation>使用全局配置(&amp;G)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1344"/>
+        <location filename="../../preferences.ui" line="1371"/>
         <source>Cherry-&amp;Pick</source>
         <translation>Cherry-&amp;Pick</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1350"/>
+        <location filename="../../preferences.ui" line="1377"/>
         <source>General</source>
         <translation>常规</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1356"/>
+        <location filename="../../preferences.ui" line="1383"/>
         <source>Record the origin commit SHA in the cherry-picked commit message (-x option)</source>
         <translation>在拣选提交的提交信息中记录原始提交的SHA值（-x 选项）</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1359"/>
+        <location filename="../../preferences.ui" line="1386"/>
         <source>&amp;Record origin commit in message</source>
         <translation>在消息中记录原始提交(&amp;R)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1366"/>
+        <location filename="../../preferences.ui" line="1393"/>
         <source>Auto-resolve conflicts with Assistant</source>
         <translation>使用助手自动解决冲突</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1376"/>
+        <location filename="../../preferences.ui" line="1403"/>
         <source>Commit Filters</source>
         <translation>提交筛选</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1382"/>
+        <location filename="../../preferences.ui" line="1409"/>
         <source>Automatically filter out commits with &apos;Revert&apos; in the subject line when cherry-picking</source>
         <translation>执行cherry-pick操作时，自动过滤掉提交主题中包含‘Revert’的提交</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1385"/>
+        <location filename="../../preferences.ui" line="1412"/>
         <source>Don&apos;t pick &amp;reverted commits</source>
         <translation>不选择已回退的提交(&amp;R)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1392"/>
+        <location filename="../../preferences.ui" line="1419"/>
         <source>Don&apos;t pick merge commits</source>
         <translation>不选择合并提交(&amp;M)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1403"/>
+        <location filename="../../preferences.ui" line="1430"/>
         <source>&amp;Ignore commits matching patterns:</source>
         <translation>忽略符合以下模式的提交(&amp;I)：</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1426"/>
+        <location filename="../../preferences.ui" line="1453"/>
         <source>Use regular expressions for pattern matching (applies to all patterns)</source>
         <translation>使用正则表达式进行模式匹配（适用于所有模式）</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1429"/>
+        <location filename="../../preferences.ui" line="1456"/>
         <source>Use Rege&amp;x</source>
         <translation>使用正则表达式(&amp;X)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1438"/>
+        <location filename="../../preferences.ui" line="1465"/>
         <source>List of patterns to filter commits. Matches against subject and message (case insensitive unless regex)</source>
         <translation>用于筛选提交的模式列表。会匹配提交主题和消息（除非使用正则表达式，否则不区分大小写）</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1450"/>
+        <location filename="../../preferences.ui" line="1477"/>
         <source>Enter pattern to add</source>
         <translation>输入要添加的模式</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1464"/>
+        <location filename="../../preferences.ui" line="1491"/>
         <source>&amp;Remove</source>
         <translation>删除(&amp;R)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1475"/>
+        <location filename="../../preferences.ui" line="1502"/>
         <source>Apply the above filters automatically when loading commits in cherry-pick window</source>
         <translation>在cherry-pick窗口中加载提交时自动应用上述筛选条件</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1478"/>
+        <location filename="../../preferences.ui" line="1505"/>
         <source>&amp;Apply filters by default</source>
         <translation>默认应用筛选条件(&amp;A)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1230"/>
+        <location filename="../../preferences.ui" line="1257"/>
         <source>&amp;Commit Message</source>
         <translation>提交信息(&amp;C)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="951"/>
+        <location filename="../../preferences.ui" line="978"/>
         <source>OpenAI Compatible Server</source>
         <translation>OpenAI 兼容服务器</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1236"/>
+        <location filename="../../preferences.ui" line="1263"/>
         <source>Commit &amp;Message</source>
         <translation>提交信息(&amp;M)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1242"/>
+        <location filename="../../preferences.ui" line="1269"/>
         <source>Ignore comment line</source>
         <translation>忽略注释行</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1249"/>
+        <location filename="../../preferences.ui" line="1276"/>
         <source>Tab to next group</source>
         <translation>按Tab键跳转分组</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1258"/>
+        <location filename="../../preferences.ui" line="1285"/>
         <source>Group Chars:</source>
         <translation>分组字符：</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1265"/>
+        <location filename="../../preferences.ui" line="1292"/>
         <source>Each pair separate by space, such as `() []`</source>
         <translation>每个对以空格分开，比如`() []`</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="182"/>
+        <location filename="../../preferences.py" line="190"/>
         <source>Unable to find the path of imgdiff!</source>
         <translation>未找到imgdiff！</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="207"/>
+        <location filename="../../preferences.py" line="215"/>
         <source>The diff tool name can&apos;t be empty!</source>
         <translation>diff工具名称不能为空！</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="215"/>
+        <location filename="../../preferences.py" line="223"/>
         <source>The merge tool name can&apos;t be empty!</source>
         <translation>merge工具名称不能为空！</translation>
     </message>
@@ -3824,12 +3884,12 @@ imgdiff &quot;$BASE&quot; &quot;$LOCAL&quot; &quot;$REMOTE&quot; -o &quot;$MERGE
         <translation>浏览(&amp;B)</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="224"/>
+        <location filename="../../preferences.py" line="232"/>
         <source>The git path you specified is invalid.</source>
         <translation>无效的git路径。</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="250"/>
+        <location filename="../../preferences.py" line="258"/>
         <source>Choose Git</source>
         <translation>选择Git</translation>
     </message>
@@ -3982,12 +4042,12 @@ What do you want to do?</source>
 <context>
     <name>RevisionPanel</name>
     <message>
-        <location filename="../../revisionpanel.py" line="268"/>
+        <location filename="../../revisionpanel.py" line="304"/>
         <source>Show commit log</source>
         <translation>显示提交记录</translation>
     </message>
     <message>
-        <location filename="../../revisionpanel.py" line="271"/>
+        <location filename="../../revisionpanel.py" line="307"/>
         <source>Blame previous commit</source>
         <translation>追踪前一条记录</translation>
     </message>
@@ -4178,49 +4238,49 @@ What do you want to do?</source>
 <context>
     <name>TextViewer</name>
     <message>
-        <location filename="../../textviewer.py" line="376"/>
+        <location filename="../../textviewer.py" line="378"/>
         <source>Folded %d lines, click to expand</source>
         <extracomment>already built lines one conversion event may re-scan</extracomment>
         <translation>已折叠 %d 行，点击展开</translation>
     </message>
     <message>
-        <location filename="../../textviewer.py" line="378"/>
+        <location filename="../../textviewer.py" line="380"/>
         <source>%d lines, click to fold</source>
         <translation>%d 行，点击折叠</translation>
     </message>
     <message>
-        <location filename="../../textviewer.py" line="975"/>
+        <location filename="../../textviewer.py" line="989"/>
         <source>&amp;Copy</source>
         <translation>复制(&amp;C)</translation>
     </message>
     <message>
-        <location filename="../../textviewer.py" line="980"/>
+        <location filename="../../textviewer.py" line="994"/>
         <source>Select &amp;All</source>
         <translation>全选(&amp;A)</translation>
     </message>
     <message>
-        <location filename="../../textviewer.py" line="986"/>
+        <location filename="../../textviewer.py" line="1000"/>
         <source>&amp;Find</source>
         <translation>查找(&amp;F)</translation>
     </message>
     <message>
-        <location filename="../../textviewer.py" line="992"/>
-        <location filename="../../textviewer.py" line="1016"/>
+        <location filename="../../textviewer.py" line="1006"/>
+        <location filename="../../textviewer.py" line="1030"/>
         <source>Fold &amp;Block</source>
         <translation>折叠块(&amp;B)</translation>
     </message>
     <message>
-        <location filename="../../textviewer.py" line="994"/>
+        <location filename="../../textviewer.py" line="1008"/>
         <source>Fold All B&amp;locks</source>
         <translation>折叠所有块(&amp;L)</translation>
     </message>
     <message>
-        <location filename="../../textviewer.py" line="996"/>
+        <location filename="../../textviewer.py" line="1010"/>
         <source>&amp;Expand All Blocks</source>
         <translation>展开所有块(&amp;E)</translation>
     </message>
     <message>
-        <location filename="../../textviewer.py" line="1015"/>
+        <location filename="../../textviewer.py" line="1029"/>
         <source>&amp;Unfold Block</source>
         <translation>展开块(&amp;U)</translation>
     </message>
@@ -4284,6 +4344,101 @@ What do you want to do?</source>
         <location filename="../../tooltablemodel.py" line="47"/>
         <source>Scenes</source>
         <translation>场景</translation>
+    </message>
+</context>
+<context>
+    <name>UpdateReposDialog</name>
+    <message>
+        <location filename="../../updatereposdialog.py" line="65"/>
+        <source>Update Repositories</source>
+        <translation>更新仓库</translation>
+    </message>
+    <message>
+        <location filename="../../updatereposdialog.py" line="132"/>
+        <source>Abort</source>
+        <translation>终止</translation>
+    </message>
+    <message>
+        <location filename="../../updatereposdialog.py" line="154"/>
+        <location filename="../../updatereposdialog.py" line="392"/>
+        <source>Nothing to update.</source>
+        <translation>没有需要更新的仓库。</translation>
+    </message>
+    <message>
+        <location filename="../../updatereposdialog.py" line="174"/>
+        <source>Scanning repositories...</source>
+        <translation>正在扫描仓库...</translation>
+    </message>
+    <message>
+        <location filename="../../updatereposdialog.py" line="223"/>
+        <source>updated</source>
+        <translation>已更新</translation>
+    </message>
+    <message>
+        <location filename="../../updatereposdialog.py" line="225"/>
+        <source>up to date</source>
+        <translation>已是最新</translation>
+    </message>
+    <message>
+        <location filename="../../updatereposdialog.py" line="227"/>
+        <source>no remote</source>
+        <translation>无远程</translation>
+    </message>
+    <message>
+        <location filename="../../updatereposdialog.py" line="229"/>
+        <source>failed</source>
+        <translation>失败</translation>
+    </message>
+    <message>
+        <location filename="../../updatereposdialog.py" line="231"/>
+        <source>updating...</source>
+        <translation>正在更新...</translation>
+    </message>
+    <message>
+        <location filename="../../updatereposdialog.py" line="233"/>
+        <source>aborted</source>
+        <translation>已中止</translation>
+    </message>
+    <message>
+        <location filename="../../updatereposdialog.py" line="234"/>
+        <source>pending</source>
+        <translation>等待中</translation>
+    </message>
+    <message>
+        <location filename="../../updatereposdialog.py" line="157"/>
+        <source>Updating %d repositories...</source>
+        <translation>正在更新 %d 个仓库...</translation>
+    </message>
+    <message>
+        <location filename="../../updatereposdialog.py" line="159"/>
+        <source>Updating...</source>
+        <translation>正在更新...</translation>
+    </message>
+    <message>
+        <location filename="../../updatereposdialog.py" line="341"/>
+        <source>Updated %d of %d repositories</source>
+        <translation>已更新 %d/%d 个仓库</translation>
+    </message>
+    <message>
+        <location filename="../../updatereposdialog.py" line="350"/>
+        <source>Aborting...</source>
+        <translation>正在中止...</translation>
+    </message>
+    <message>
+        <location filename="../../updatereposdialog.py" line="384"/>
+        <source>Aborted: %d updated, %d failed.</source>
+        <translation>已中止：%d 个已更新，%d 个失败。</translation>
+    </message>
+    <message>
+        <location filename="../../updatereposdialog.py" line="387"/>
+        <source>Finished: %d updated, %d failed.</source>
+        <translation>完成：%d 个已更新，%d 个失败。</translation>
+    </message>
+    <message>
+        <location filename="../../updatereposdialog.py" line="390"/>
+        <location filename="../../updatereposdialog.py" line="395"/>
+        <source>Finished: %d repositories updated.</source>
+        <translation>完成：已更新 %d 个仓库。</translation>
     </message>
 </context>
 </TS>

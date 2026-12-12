@@ -29,6 +29,7 @@ from qgitc.mainwindowcontextprovider import MainWindowContextProvider
 from qgitc.preferences import Preferences
 from qgitc.statewindow import StateWindow
 from qgitc.ui_mainwindow import Ui_MainWindow
+from qgitc.updatereposdialog import UpdateReposDialog
 
 GIT_LOG_SYSTEM_PROMPT = """You are a Git expert assistant. Convert natural language requests into git log command-line options.
 
@@ -205,6 +206,8 @@ class MainWindow(StateWindow):
             self._onCodeReview)
         self.ui.acChangeCommitAuthor.triggered.connect(
             self._onChangeCommitAuthor)
+        self.ui.acUpdateRepos.triggered.connect(
+            self._onUpdateReposTriggered)
 
     def _setupAiChatDock(self):
         """Setup AI Chat dock widget with embedded mode"""
@@ -888,6 +891,17 @@ class MainWindow(StateWindow):
             return
 
         logView.changeAuthor()
+
+    def _onUpdateReposTriggered(self):
+        """Pull the working copy, including independent or submodule repos."""
+        app = ApplicationBase.instance()
+        if not Git.REPO_DIR or not os.path.isdir(Git.REPO_DIR):
+            return
+
+        app.trackFeatureUsage("menu.update_repositories")
+        dialog = UpdateReposDialog(app.settings().pullStrategy(), self)
+        dialog.setReloadCallback(self.reloadRepo)
+        dialog.exec()
 
     def _onBranchCompareTriggered(self):
         targetBranch = None

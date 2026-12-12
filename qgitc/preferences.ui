@@ -201,6 +201,33 @@
             </property>
            </widget>
           </item>
+          <item>
+           <layout class="QHBoxLayout" name="horizontalLayout_pullStrategy">
+            <item>
+             <widget class="QLabel" name="label_pullStrategy">
+              <property name="text">
+               <string>Pull strategy:</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QComboBox" name="cbPullStrategy"/>
+            </item>
+            <item>
+             <spacer name="horizontalSpacer_pullStrategy">
+              <property name="orientation">
+               <enum>Qt::Horizontal</enum>
+              </property>
+              <property name="sizeHint" stdset="0">
+               <size>
+                <width>40</width>
+                <height>20</height>
+               </size>
+              </property>
+             </spacer>
+            </item>
+           </layout>
+          </item>
          </layout>
         </widget>
        </item>
