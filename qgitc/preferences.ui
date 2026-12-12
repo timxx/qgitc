@@ -228,6 +228,16 @@
             </item>
            </layout>
           </item>
+          <item>
+           <widget class="QCheckBox" name="cbPushAutoStart">
+            <property name="text">
+             <string>Start pushing when the push dialog opens</string>
+            </property>
+            <property name="toolTip">
+             <string>Push the repositories with commits to push right after the list is scanned. Repositories with nothing to push are left alone.</string>
+            </property>
+           </widget>
+          </item>
          </layout>
         </widget>
        </item>

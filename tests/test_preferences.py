@@ -95,6 +95,24 @@ class TestPreferences(TestBase):
 
         self.assertTrue(self.app.settings().sortDiffByFile())
         self.app.settings().setSortDiffByFile(False)
+
+    def testPushAutoStartDefaultsOff(self):
+        """The push waits for the Push button unless the General tab option
+        "start pushing when the push dialog opens" is enabled."""
+        self.assertFalse(self.app.settings().pushAutoStart())
+
+        self.preferences.ui.tabWidget.setCurrentWidget(
+            self.preferences.ui.tabGeneral)
+        self.processEvents()
+
+        self.assertFalse(self.preferences.ui.cbPushAutoStart.isChecked())
+
+        self.preferences.ui.cbPushAutoStart.setChecked(True)
+        self.preferences.save()
+
+        self.assertTrue(self.app.settings().pushAutoStart())
+        self.app.settings().setPushAutoStart(False)
+
     def testExecDestroysDialogInGuiThread(self):
         # exec() leaves the dialog owned by Python even when it has a parent,
         # so anything left to the cyclic collector is destroyed by whichever

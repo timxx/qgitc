@@ -550,6 +550,12 @@ class Settings(QSettings):
     def setPushAutoUpdate(self, autoUpdate):
         self.setValue("pushAutoUpdate", autoUpdate)
 
+    def pushAutoStart(self):
+        return self.value("pushAutoStart", False, type=bool)
+
+    def setPushAutoStart(self, autoStart):
+        self.setValue("pushAutoStart", autoStart)
+
     def colorSchemaMode(self):
         return self.value("colorSchemaMode", 0, type=int)
 

@@ -45,8 +45,17 @@ class PushReposDialog(RepoProgressDialog):
     )
     _autoStart = False
 
-    def __init__(self, autoUpdate: bool = True, parent=None):
+    def __init__(self, autoUpdate: bool = True, autoStart: bool = False,
+                 parent=None):
         self._autoUpdate = autoUpdate
+        self._autoStartRequested = autoStart
+        # set before the base constructor, which may scan the repositories and
+        # report their status while this subclass is still being built
+        self._pushRequested = False
+        # None until the list is scanned, then the number of repositories that
+        # have commits to push
+        self._pushableCount = None
+        self._pendingCommitCounts = {}
         super().__init__(parent)
         self.setWindowTitle(self.tr("Push Repositories"))
 
@@ -96,7 +105,7 @@ class PushReposDialog(RepoProgressDialog):
             return
         self._statuses[index] = status
         item = self._items[index]
-        count = getattr(self, "_pendingCommitCounts", {}).get(index)
+        count = self._pendingCommitCounts.get(index)
         if count is None:
             text = self.tr("commits to push")
         else:
@@ -143,6 +152,9 @@ class PushReposDialog(RepoProgressDialog):
         self._statusLabel.setText(self._readyText(needsPushCount))
         self._pushButton.setEnabled(True)
         if self._startRequested:
+            # the option "start pushing when the dialog opens" was enabled
+            self._pushButton.setEnabled(False)
+            self._autoUpdateCheck.setEnabled(False)
             self._submitUnits()
 
     def _readyText(self, total: int) -> str:
@@ -197,7 +209,7 @@ class PushReposDialog(RepoProgressDialog):
 
     @property
     def _startRequested(self) -> bool:
-        return getattr(self, "_pushRequested", False)
+        return self._autoStartRequested or self._pushRequested
 
     def _onAutoUpdateToggled(self, checked: bool):
         app = ApplicationBase.instance()
@@ -209,8 +221,8 @@ class PushReposDialog(RepoProgressDialog):
         if self._started or self._finished:
             return
         # the list was scanned already and holds no commit to send; before the
-        # scan the attribute does not exist yet and the click is remembered
-        if getattr(self, "_pushableCount", None) == 0:
+        # scan the count is None and the click is remembered
+        if self._pushableCount == 0:
             return
 
         self._autoUpdate = self._autoUpdateCheck.isChecked()

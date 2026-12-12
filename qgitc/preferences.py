@@ -416,6 +416,8 @@ class Preferences(QDialog):
             self.tr("How \"Update Repositories\" integrates the fetched "
                     "commits."))
 
+        self.ui.cbPushAutoStart.setChecked(self.settings.pushAutoStart())
+
         self.ui.cbShowWhitespace.setChecked(self.settings.showWhitespace())
         self.ui.sbTabSize.setValue(self.settings.tabSize())
 
@@ -465,6 +467,9 @@ class Preferences(QDialog):
         value = self.ui.cbPullStrategy.currentData()
         if value is not None:
             self.settings.setPullStrategy(value)
+
+        value = self.ui.cbPushAutoStart.isChecked()
+        self.settings.setPushAutoStart(value)
 
         value = self.ui.cbShowWhitespace.isChecked()
         self.settings.setShowWhitespace(value)

@@ -474,6 +474,37 @@ class TestPushReposDialog(TestBase):
                 self.assertTrue(dialog._logView.toPlainText().strip())
                 dialog.close()
 
+    def testStartsPushingRightAwayWhenConfigured(self):
+        with TemporaryDirectory() as tempDir:
+            origin, _seeder = _seedOrigin(tempDir, "root")
+            root = _clone(origin, os.path.join(tempDir, "root-clone"), tempDir)
+            _commitFile(root, "a.txt")
+
+            with _fakeApplication(["."], rootDir=root):
+                # the second flag is the "start pushing when the dialog opens"
+                dialog = PushReposDialog(True, True)
+                dialog.show()
+                self.wait(90000, lambda: not dialog._finished)
+
+                self.assertEqual(dialog._statuses[0], PUSH_STATUS_PUSHED)
+                self.assertEqual(_remoteHead(origin), _head(root))
+                dialog.close()
+
+    def testAutoStartLeavesNothingToPushToTheUser(self):
+        with TemporaryDirectory() as tempDir:
+            origin, _seeder = _seedOrigin(tempDir, "root")
+            root = _clone(origin, os.path.join(tempDir, "root-clone"), tempDir)
+            remoteHead = _remoteHead(origin)
+
+            with _fakeApplication(["."], rootDir=root):
+                dialog = PushReposDialog(True, True)
+                dialog.show()
+                self.assertEqual(dialog._statuses[0], PUSH_STATUS_NO_NEED)
+                self.assertFalse(dialog._pushButton.isEnabled())
+                self.assertFalse(dialog._finished)
+                dialog.close()
+                self.assertEqual(_remoteHead(origin), remoteHead)
+
     def testAutoUpdateRecoversARejectedPush(self):
         with TemporaryDirectory() as tempDir:
             origin, _seeder, clone = _diverge(tempDir, "root")
@@ -573,8 +604,9 @@ class TestPushReposMenu(TestBase):
             created = {}
 
             class FakeDialog:
-                def __init__(self, autoUpdate, parent):
+                def __init__(self, autoUpdate, autoStart, parent):
                     created["autoUpdate"] = autoUpdate
+                    created["autoStart"] = autoStart
                     created["parent"] = parent
                     created["reloadCallback"] = None
                     created["executed"] = False
@@ -592,6 +624,8 @@ class TestPushReposMenu(TestBase):
             self.assertTrue(created["executed"])
             self.assertEqual(created["autoUpdate"],
                              self.app.settings().pushAutoUpdate())
+            self.assertEqual(created["autoStart"],
+                             self.app.settings().pushAutoStart())
             self.assertEqual(created["reloadCallback"], window.reloadRepo)
         finally:
             window.close()

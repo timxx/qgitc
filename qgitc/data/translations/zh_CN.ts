@@ -2583,32 +2583,32 @@ Please checkout the branch first.</source>
         <translation>&apos;{0}&apos;不是一个有效的Git仓库</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="442"/>
+        <location filename="../../mainwindow.py" line="445"/>
         <source>Please provide a query after @ai</source>
         <translation>请在 @ai 后提供查询项</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="694"/>
+        <location filename="../../mainwindow.py" line="697"/>
         <source>Branch A:</source>
         <translation>分支A：</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="695"/>
+        <location filename="../../mainwindow.py" line="698"/>
         <source>Branch B:</source>
         <translation>分支B：</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="858"/>
+        <location filename="../../mainwindow.py" line="861"/>
         <source>Code Review</source>
         <translation>代码审查</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="859"/>
+        <location filename="../../mainwindow.py" line="862"/>
         <source>AI chat is busy.</source>
         <translation>AI 聊天繁忙。</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="861"/>
+        <location filename="../../mainwindow.py" line="864"/>
         <source>The chat is currently generating a response or waiting for a tool confirmation.
 
 To avoid interrupting it, you can run the review in the standalone window instead.</source>
@@ -2617,22 +2617,22 @@ To avoid interrupting it, you can run the review in the standalone window instea
 为了避免打断它，您可以改为在独立窗口中运行审查。</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="865"/>
+        <location filename="../../mainwindow.py" line="868"/>
         <source>Review in Standalone Window</source>
         <translation>在独立窗口中审查</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="867"/>
+        <location filename="../../mainwindow.py" line="870"/>
         <source>Abort current chat</source>
         <translation>中止当前聊天</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="893"/>
+        <location filename="../../mainwindow.py" line="896"/>
         <source>Please select a commit first.</source>
         <translation>请先行规则一条记录。</translation>
     </message>
     <message>
-        <location filename="../../mainwindow.py" line="682"/>
+        <location filename="../../mainwindow.py" line="685"/>
         <source>Branch</source>
         <translation>分支</translation>
     </message>
@@ -3254,96 +3254,96 @@ Please checkout the branch first.</source>
         <translation>拉取策略：</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="237"/>
-        <location filename="../../preferences.ui" line="385"/>
+        <location filename="../../preferences.ui" line="247"/>
+        <location filename="../../preferences.ui" line="395"/>
         <source>Diff view</source>
         <translation>Diff视图</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="245"/>
+        <location filename="../../preferences.ui" line="255"/>
         <source>&amp;Visualize whitespace</source>
         <translation>显示空白字符(&amp;V)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="252"/>
+        <location filename="../../preferences.ui" line="262"/>
         <source>&amp;Tab size:</source>
         <translation>Tab宽度(&amp;T)：</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="292"/>
+        <location filename="../../preferences.ui" line="302"/>
         <source>&amp;Ignore whitespace:</source>
         <translation>忽略空白改动(&amp;I)：</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="303"/>
+        <location filename="../../preferences.ui" line="313"/>
         <source>None</source>
         <translation>无</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="308"/>
+        <location filename="../../preferences.ui" line="318"/>
         <source>At end of line</source>
         <translation>行末</translation>
     </message>
     <message>
         <location filename="../../preferences.py" line="89"/>
-        <location filename="../../preferences.ui" line="313"/>
+        <location filename="../../preferences.ui" line="323"/>
         <source>All</source>
         <translation>全部</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="367"/>
+        <location filename="../../preferences.ui" line="377"/>
         <source>&amp;Fonts</source>
         <translation>字体(&amp;F)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="373"/>
+        <location filename="../../preferences.ui" line="383"/>
         <source>Log view</source>
         <translation>日志视图</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="411"/>
+        <location filename="../../preferences.ui" line="421"/>
         <source>Co&amp;mmit</source>
         <translation>记录(&amp;M)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="417"/>
+        <location filename="../../preferences.ui" line="427"/>
         <source>Color</source>
         <translation>颜色</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="436"/>
+        <location filename="../../preferences.ui" line="446"/>
         <source>Branch &amp;B:</source>
         <translation>分支&amp;B：</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="446"/>
+        <location filename="../../preferences.ui" line="456"/>
         <source>Branch &amp;A:</source>
         <translation>分支&amp;A：</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="515"/>
-        <location filename="../../preferences.ui" line="472"/>
+        <location filename="../../preferences.py" line="520"/>
+        <location filename="../../preferences.ui" line="482"/>
         <source>Links</source>
         <translation>链接</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="972"/>
+        <location filename="../../preferences.ui" line="982"/>
         <source>&amp;LLM</source>
         <translation>大语言模型(&amp;L)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="581"/>
+        <location filename="../../preferences.ui" line="591"/>
         <source>Tools</source>
         <translation>工具</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="603"/>
-        <location filename="../../preferences.ui" line="1484"/>
+        <location filename="../../preferences.ui" line="613"/>
+        <location filename="../../preferences.ui" line="1494"/>
         <source>&amp;Add</source>
         <translation>添加(&amp;A)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="610"/>
+        <location filename="../../preferences.ui" line="620"/>
         <source>&amp;Delete</source>
         <translation>删除(&amp;D)</translation>
     </message>
@@ -3453,56 +3453,56 @@ Please checkout the branch first.</source>
         <translation>“更新仓库”如何整合抓取的提交。</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="582"/>
-        <location filename="../../preferences.py" line="875"/>
-        <location filename="../../preferences.py" line="883"/>
+        <location filename="../../preferences.py" line="587"/>
+        <location filename="../../preferences.py" line="880"/>
+        <location filename="../../preferences.py" line="888"/>
         <source>Logout</source>
         <translation>注销</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="582"/>
-        <location filename="../../preferences.py" line="878"/>
+        <location filename="../../preferences.py" line="587"/>
+        <location filename="../../preferences.py" line="883"/>
         <source>Login</source>
         <translation>登录</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="604"/>
+        <location filename="../../preferences.py" line="609"/>
         <source>Read-only</source>
         <translation>只读</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="606"/>
+        <location filename="../../preferences.py" line="611"/>
         <source>Read &amp; write</source>
         <translation>读写</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="608"/>
+        <location filename="../../preferences.py" line="613"/>
         <source>Confirm all</source>
         <translation>全部确认</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="610"/>
+        <location filename="../../preferences.py" line="615"/>
         <source>Full auto</source>
         <translation>全自动</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="763"/>
-        <location filename="../../preferences.ui" line="1314"/>
+        <location filename="../../preferences.py" line="768"/>
+        <location filename="../../preferences.ui" line="1324"/>
         <source>Commit Actions</source>
         <translation>提交动作</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="893"/>
+        <location filename="../../preferences.py" line="898"/>
         <source>System Default</source>
         <translation>系统默认</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="894"/>
+        <location filename="../../preferences.py" line="899"/>
         <source>English</source>
         <translation>英语</translation>
     </message>
     <message>
-        <location filename="../../preferences.py" line="895"/>
+        <location filename="../../preferences.py" line="900"/>
         <source>Simplified Chinese</source>
         <translation>简体中文</translation>
     </message>
@@ -3522,28 +3522,28 @@ Please checkout the branch first.</source>
         <translation>此后缀已经添加过了。</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="587"/>
+        <location filename="../../preferences.ui" line="597"/>
         <source>You must add the tool to git config mergetool/difftool section to make it works.</source>
         <translation>您必需将“工具”添加到git配置文件的mergetool/difftool配置项以使其可用。</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="575"/>
+        <location filename="../../preferences.ui" line="585"/>
         <source>&amp;Tools</source>
         <translation>工具(&amp;T)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="483"/>
+        <location filename="../../preferences.ui" line="493"/>
         <source>Use global settings when no match current setting</source>
         <translation>当前设置项无法匹配时使用全局设置</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="486"/>
+        <location filename="../../preferences.ui" line="496"/>
         <source>Fallbac&amp;k to Global</source>
         <translation>使用全局配置(&amp;K)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="493"/>
-        <location filename="../../preferences.ui" line="1332"/>
+        <location filename="../../preferences.ui" line="503"/>
+        <location filename="../../preferences.ui" line="1342"/>
         <source>&amp;Edit Global</source>
         <translation>编辑全局配置(&amp;E)</translation>
     </message>
@@ -3588,12 +3588,12 @@ Please checkout the branch first.</source>
         <translation>发送使用数据</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="336"/>
+        <location filename="../../preferences.ui" line="346"/>
         <source>Show parent and child</source>
         <translation>显示父子记录</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="343"/>
+        <location filename="../../preferences.ui" line="353"/>
         <source>Sort files by name</source>
         <translation>按文件名排序</translation>
     </message>
@@ -3603,263 +3603,273 @@ Please checkout the branch first.</source>
         <translation>文件换行符转换时提醒</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="518"/>
+        <location filename="../../preferences.ui" line="234"/>
+        <source>Start pushing when the push dialog opens</source>
+        <translation>打开推送窗口后立即开始推送</translation>
+    </message>
+    <message>
+        <location filename="../../preferences.ui" line="237"/>
+        <source>Push the repositories with commits to push right after the list is scanned. Repositories with nothing to push are left alone.</source>
+        <translation>扫描完仓库列表后立即推送有待推送提交的仓库；没有待推送提交的仓库不受影响。</translation>
+    </message>
+    <message>
+        <location filename="../../preferences.ui" line="528"/>
         <source>Composite Mode</source>
         <translation>聚合模式</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="526"/>
+        <location filename="../../preferences.ui" line="536"/>
         <source>Max Commits:</source>
         <translation>最大记录数：</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="551"/>
+        <location filename="../../preferences.ui" line="561"/>
         <source>Detect Local Changes</source>
         <translation>检测本地更改</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="630"/>
+        <location filename="../../preferences.ui" line="640"/>
         <source>&lt;a href=&apos;#config&apos;&gt;Config imgdiff as tool for diff or merge&lt;/a&gt;</source>
         <translation>&lt;a href=&apos;#config&apos;&gt;将imgdiff配置为diff和merge工具&lt;/a&gt;</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="639"/>
+        <location filename="../../preferences.ui" line="649"/>
         <source>Diff</source>
         <translation>Diff</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="660"/>
-        <location filename="../../preferences.ui" line="818"/>
+        <location filename="../../preferences.ui" line="670"/>
+        <location filename="../../preferences.ui" line="828"/>
         <source>Name:</source>
         <translation>名称:</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="667"/>
+        <location filename="../../preferences.ui" line="677"/>
         <source>Specify diff tool name or choose default one</source>
         <translation>指定diff工具的名称或从默认列表选择一个</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="779"/>
-        <location filename="../../preferences.ui" line="937"/>
+        <location filename="../../preferences.ui" line="789"/>
+        <location filename="../../preferences.ui" line="947"/>
         <source>Command:</source>
         <translation>命令行:</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="786"/>
+        <location filename="../../preferences.ui" line="796"/>
         <source>The command line and arguments, for example:
 imgdiff &quot;$LOCAL&quot; &quot;$REMOTE&quot;</source>
         <translation>命令行路径和参数，比如：
 imgdiff &quot;$LOCAL&quot; &quot;$REMOTE&quot;</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="797"/>
+        <location filename="../../preferences.ui" line="807"/>
         <source>Merge</source>
         <translation>合并</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="825"/>
+        <location filename="../../preferences.ui" line="835"/>
         <source>Specify merge tool name or choose default one</source>
         <translation>指定merge工具的名称或从默认列表选择一个</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="944"/>
+        <location filename="../../preferences.ui" line="954"/>
         <source>The command line and arguments, for example:
 imgdiff &quot;$BASE&quot; &quot;$LOCAL&quot; &quot;$REMOTE&quot; -o &quot;$MERGED&quot;</source>
         <translation>命令行路径和参数，比如：
 imgdiff &quot;$BASE&quot; &quot;$LOCAL&quot; &quot;$REMOTE&quot; -o &quot;$MERGED&quot;</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="986"/>
+        <location filename="../../preferences.ui" line="996"/>
         <source>Manage Providers...</source>
         <translation>管理提供商...</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1011"/>
+        <location filename="../../preferences.ui" line="1021"/>
         <source>GitHub Copilot</source>
         <translation>GitHub Copilot</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1019"/>
+        <location filename="../../preferences.ui" line="1029"/>
         <source>Account:</source>
         <translation>账号：</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1051"/>
+        <location filename="../../preferences.ui" line="1061"/>
         <source>AI Assistant</source>
         <translation>AI助手</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1059"/>
+        <location filename="../../preferences.ui" line="1069"/>
         <source>Default Model:</source>
         <translation>默认模型：</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1106"/>
+        <location filename="../../preferences.ui" line="1116"/>
         <source>Max Tokens:</source>
         <translation>最大词元数：</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1126"/>
+        <location filename="../../preferences.ui" line="1136"/>
         <source>Temperature:</source>
         <translation>温度：</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1163"/>
+        <location filename="../../preferences.ui" line="1173"/>
         <source>Enable reasoning</source>
         <translation>启用推理</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1187"/>
+        <location filename="../../preferences.ui" line="1197"/>
         <source>Tool Execution:</source>
         <translation>工具执行：</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1221"/>
+        <location filename="../../preferences.ui" line="1231"/>
         <source>Files to Exclude:</source>
         <translation>要排除的文件：</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1228"/>
+        <location filename="../../preferences.ui" line="1238"/>
         <source>Specify the file extensions to exclude for code review or generate commit message</source>
         <translation>指定要给代码审查或生成提交消息排除的文件扩展名</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1231"/>
+        <location filename="../../preferences.ui" line="1241"/>
         <source>e.g. .ts, .ui</source>
         <translation>比如：.ts, .ui</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1301"/>
+        <location filename="../../preferences.ui" line="1311"/>
         <source>Use network time for commit datetime</source>
         <translation>commit时使用网络时间</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1304"/>
+        <location filename="../../preferences.ui" line="1314"/>
         <source>Use Network Time</source>
         <translation>使用网络时间</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1325"/>
+        <location filename="../../preferences.ui" line="1335"/>
         <source>Use &amp;Global</source>
         <translation>使用全局配置(&amp;G)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1371"/>
+        <location filename="../../preferences.ui" line="1381"/>
         <source>Cherry-&amp;Pick</source>
         <translation>Cherry-&amp;Pick</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1377"/>
+        <location filename="../../preferences.ui" line="1387"/>
         <source>General</source>
         <translation>常规</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1383"/>
+        <location filename="../../preferences.ui" line="1393"/>
         <source>Record the origin commit SHA in the cherry-picked commit message (-x option)</source>
         <translation>在拣选提交的提交信息中记录原始提交的SHA值（-x 选项）</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1386"/>
+        <location filename="../../preferences.ui" line="1396"/>
         <source>&amp;Record origin commit in message</source>
         <translation>在消息中记录原始提交(&amp;R)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1393"/>
+        <location filename="../../preferences.ui" line="1403"/>
         <source>Auto-resolve conflicts with Assistant</source>
         <translation>使用助手自动解决冲突</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1403"/>
+        <location filename="../../preferences.ui" line="1413"/>
         <source>Commit Filters</source>
         <translation>提交筛选</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1409"/>
+        <location filename="../../preferences.ui" line="1419"/>
         <source>Automatically filter out commits with &apos;Revert&apos; in the subject line when cherry-picking</source>
         <translation>执行cherry-pick操作时，自动过滤掉提交主题中包含‘Revert’的提交</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1412"/>
+        <location filename="../../preferences.ui" line="1422"/>
         <source>Don&apos;t pick &amp;reverted commits</source>
         <translation>不选择已回退的提交(&amp;R)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1419"/>
+        <location filename="../../preferences.ui" line="1429"/>
         <source>Don&apos;t pick merge commits</source>
         <translation>不选择合并提交(&amp;M)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1430"/>
+        <location filename="../../preferences.ui" line="1440"/>
         <source>&amp;Ignore commits matching patterns:</source>
         <translation>忽略符合以下模式的提交(&amp;I)：</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1453"/>
+        <location filename="../../preferences.ui" line="1463"/>
         <source>Use regular expressions for pattern matching (applies to all patterns)</source>
         <translation>使用正则表达式进行模式匹配（适用于所有模式）</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1456"/>
+        <location filename="../../preferences.ui" line="1466"/>
         <source>Use Rege&amp;x</source>
         <translation>使用正则表达式(&amp;X)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1465"/>
+        <location filename="../../preferences.ui" line="1475"/>
         <source>List of patterns to filter commits. Matches against subject and message (case insensitive unless regex)</source>
         <translation>用于筛选提交的模式列表。会匹配提交主题和消息（除非使用正则表达式，否则不区分大小写）</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1477"/>
+        <location filename="../../preferences.ui" line="1487"/>
         <source>Enter pattern to add</source>
         <translation>输入要添加的模式</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1491"/>
+        <location filename="../../preferences.ui" line="1501"/>
         <source>&amp;Remove</source>
         <translation>删除(&amp;R)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1502"/>
+        <location filename="../../preferences.ui" line="1512"/>
         <source>Apply the above filters automatically when loading commits in cherry-pick window</source>
         <translation>在cherry-pick窗口中加载提交时自动应用上述筛选条件</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1505"/>
+        <location filename="../../preferences.ui" line="1515"/>
         <source>&amp;Apply filters by default</source>
         <translation>默认应用筛选条件(&amp;A)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1257"/>
+        <location filename="../../preferences.ui" line="1267"/>
         <source>&amp;Commit Message</source>
         <translation>提交信息(&amp;C)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="978"/>
+        <location filename="../../preferences.ui" line="988"/>
         <source>OpenAI Compatible Server</source>
         <translation>OpenAI 兼容服务器</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1263"/>
+        <location filename="../../preferences.ui" line="1273"/>
         <source>Commit &amp;Message</source>
         <translation>提交信息(&amp;M)</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1269"/>
+        <location filename="../../preferences.ui" line="1279"/>
         <source>Ignore comment line</source>
         <translation>忽略注释行</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1276"/>
+        <location filename="../../preferences.ui" line="1286"/>
         <source>Tab to next group</source>
         <translation>按Tab键跳转分组</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1285"/>
+        <location filename="../../preferences.ui" line="1295"/>
         <source>Group Chars:</source>
         <translation>分组字符：</translation>
     </message>
     <message>
-        <location filename="../../preferences.ui" line="1292"/>
+        <location filename="../../preferences.ui" line="1302"/>
         <source>Each pair separate by space, such as `() []`</source>
         <translation>每个对以空格分开，比如`() []`</translation>
     </message>
@@ -3902,143 +3912,143 @@ imgdiff &quot;$BASE&quot; &quot;$LOCAL&quot; &quot;$REMOTE&quot; -o &quot;$MERGE
 <context>
     <name>PushReposDialog</name>
     <message>
-        <location filename="../../pushreposdialog.py" line="51"/>
+        <location filename="../../pushreposdialog.py" line="53"/>
         <source>Push Repositories</source>
         <translation>推送仓库</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="69"/>
+        <location filename="../../pushreposdialog.py" line="71"/>
         <source>pushed</source>
         <translation>已推送</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="71"/>
+        <location filename="../../pushreposdialog.py" line="73"/>
         <source>up to date</source>
         <translation>已是最新</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="73"/>
+        <location filename="../../pushreposdialog.py" line="75"/>
         <source>updated and pushed</source>
         <translation>已更新并推送</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="75"/>
-        <location filename="../../pushreposdialog.py" line="101"/>
+        <location filename="../../pushreposdialog.py" line="77"/>
+        <location filename="../../pushreposdialog.py" line="103"/>
         <source>commits to push</source>
         <translation>有提交待推送</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="77"/>
+        <location filename="../../pushreposdialog.py" line="79"/>
         <source>nothing to push</source>
         <translation>不需要推送</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="79"/>
+        <location filename="../../pushreposdialog.py" line="81"/>
         <source>no remote</source>
         <translation>无远程</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="81"/>
+        <location filename="../../pushreposdialog.py" line="83"/>
         <source>detached HEAD</source>
         <translation>分离头指针</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="83"/>
+        <location filename="../../pushreposdialog.py" line="85"/>
         <source>failed</source>
         <translation>失败</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="85"/>
+        <location filename="../../pushreposdialog.py" line="87"/>
         <source>pushing...</source>
         <translation>正在推送...</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="87"/>
+        <location filename="../../pushreposdialog.py" line="89"/>
         <source>aborted</source>
         <translation>已终止</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="88"/>
+        <location filename="../../pushreposdialog.py" line="90"/>
         <source>pending</source>
         <translation>等待中</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="103"/>
+        <location filename="../../pushreposdialog.py" line="105"/>
         <source>%d commits to push</source>
         <translation>%d 个提交待推送</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="114"/>
+        <location filename="../../pushreposdialog.py" line="116"/>
         <source>Update the repository (rebase + autostash) and push again when a push is rejected</source>
         <translation>推送被拒绝时更新仓库（rebase 并自动暂存本地更改）后重试</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="123"/>
+        <location filename="../../pushreposdialog.py" line="125"/>
         <source>Push</source>
         <translation>推送</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="151"/>
+        <location filename="../../pushreposdialog.py" line="156"/>
         <source>%d repositories have commits to push, press Push to start.</source>
         <translation>有 %d 个仓库需要推送，点击「推送」开始。</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="154"/>
+        <location filename="../../pushreposdialog.py" line="159"/>
         <source>1 repository has commits to push, press Push to start.</source>
         <translation>有 1 个仓库需要推送，点击「推送」开始。</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="170"/>
+        <location filename="../../pushreposdialog.py" line="175"/>
         <source>Nothing to push.</source>
         <translation>没有需要推送的仓库。</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="161"/>
+        <location filename="../../pushreposdialog.py" line="166"/>
         <source>Abort</source>
         <translation>终止</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="164"/>
+        <location filename="../../pushreposdialog.py" line="169"/>
         <source>Aborting...</source>
         <translation>正在终止...</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="167"/>
+        <location filename="../../pushreposdialog.py" line="172"/>
         <source>Scanning repositories...</source>
         <translation>正在扫描仓库...</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="174"/>
+        <location filename="../../pushreposdialog.py" line="179"/>
         <source>Pushing %d repositories...</source>
         <translation>正在推送 %d 个仓库...</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="175"/>
+        <location filename="../../pushreposdialog.py" line="180"/>
         <source>Pushing...</source>
         <translation>正在推送...</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="178"/>
+        <location filename="../../pushreposdialog.py" line="183"/>
         <source>Pushed %d of %d repositories</source>
         <translation>已推送 %d/%d 个仓库</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="181"/>
+        <location filename="../../pushreposdialog.py" line="186"/>
         <source>Finished: %d pushed, %d failed.</source>
         <translation>完成：%d 个已推送，%d 个失败。</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="184"/>
+        <location filename="../../pushreposdialog.py" line="189"/>
         <source>Aborted: %d pushed, %d failed.</source>
         <translation>已终止：%d 个已推送，%d 个失败。</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="190"/>
+        <location filename="../../pushreposdialog.py" line="195"/>
         <source>Finished: %d pushed, %d already up to date.</source>
         <translation>完成：%d 个已推送，%d 个无需推送。</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="192"/>
+        <location filename="../../pushreposdialog.py" line="197"/>
         <source>Finished: %d repositories pushed.</source>
         <translation>完成：已推送 %d 个仓库。</translation>
     </message>

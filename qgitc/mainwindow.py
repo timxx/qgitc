@@ -916,7 +916,9 @@ class MainWindow(StateWindow):
             return
 
         app.trackFeatureUsage("menu.push")
-        dialog = PushReposDialog(app.settings().pushAutoUpdate(), self)
+        settings = app.settings()
+        dialog = PushReposDialog(
+            settings.pushAutoUpdate(), settings.pushAutoStart(), self)
         dialog.setReloadCallback(self.reloadRepo)
         dialog.exec()
 
