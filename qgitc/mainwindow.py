@@ -297,7 +297,7 @@ class MainWindow(StateWindow):
         self.ui.leRepo.setText(repoDir)
         self._updateRecentRepos(repoDir)
 
-    def __onRepoChanged(self, repoDir):
+    def __onRepoChanged(self, repoDir, reloadRefs=False):
         def _clearSubmodules():
             self.ui.cbSubmodule.clear()
             self.ui.cbSubmodule.setVisible(False)
@@ -341,10 +341,13 @@ class MainWindow(StateWindow):
             # clears REF_MAP to fix up the state.
             compositeModeEnabled = isCompositeMode and bool(app.submodules)
             if not compositeModeEnabled:
-                if changed or not Git.REF_MAP:
+                # An explicit reload must always refresh tags/refs: the repo
+                # directory is unchanged, but the refs may have been added or
+                # removed outside QGitc.
+                if reloadRefs or changed or not Git.REF_MAP:
                     Git.REF_MAP = Git.refs()
                     Git.REV_HEAD = Git.revHead()
-            elif changed:
+            elif reloadRefs or changed:
                 Git.REF_MAP = {}
                 Git.REV_HEAD = None
 
@@ -770,7 +773,7 @@ class MainWindow(StateWindow):
         self._reloadingRepo = True
         try:
             repoDir = self.ui.leRepo.text()
-            self.__onRepoChanged(repoDir)
+            self.__onRepoChanged(repoDir, reloadRefs=True)
         finally:
             self._reloadingRepo = False
 

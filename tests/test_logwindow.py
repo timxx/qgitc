@@ -563,6 +563,30 @@ class TestLogWindowNormalMode(TestLogWindowBase):
         self.assertGreaterEqual(len(Git.REF_MAP), 1)
         self.assertIsNotNone(Git.REV_HEAD)
 
+    def testReloadRepoRefreshesRefs(self):
+        """Regression: reloading an unchanged repository must pick up new
+        refs (tags/branches) instead of reusing the cached REF_MAP."""
+        self.waitForLoaded()
+
+        def refNames():
+            return [ref.name for refs in (Git.REF_MAP or {}).values()
+                    for ref in refs]
+
+        Git.checkOutput(["tag", "reload-tag"], repoDir=self.gitDir.name)
+        Git.checkOutput(["branch", "reload-branch"],
+                        repoDir=self.gitDir.name)
+        self.assertNotIn("reload-tag", refNames())
+        self.assertNotIn("reload-branch", refNames())
+
+        logview = self.window.ui.gitViewA.ui.logView
+        spyEnd = QSignalSpy(logview.endFetch)
+        self.window.reloadRepo()
+
+        self.assertIn("reload-tag", refNames())
+        self.assertIn("reload-branch", refNames())
+
+        spyEnd.wait(3000)
+
 
 class TestLogWindowNormalMode2(TestLogWindowBase):
     def createSubRepo(self):
