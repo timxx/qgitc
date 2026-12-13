@@ -51,6 +51,7 @@ from qgitc.diffutils import (
     makeUntrackedDirectoryItems,
 )
 from qgitc.gitutils import Git, GitProcess
+from qgitc.imagediff import ImageDiffController
 from qgitc.patchviewer import PatchViewer
 from qgitc.qtstreamingprocess import QtStreamingProcess
 
@@ -334,7 +335,6 @@ class DiffView(QWidget):
         self.viewer.fileChanged.connect(self.__onFileRowChanged)
         self.viewer.requestCommit.connect(self.requestCommit)
         self.viewer.requestBlame.connect(self.requestBlame)
-
         sett = ApplicationBase.instance().settings()
         sett.ignoreWhitespaceChanged.connect(
             self.__onIgnoreWhitespaceChanged)
@@ -350,6 +350,11 @@ class DiffView(QWidget):
             self.__onDiffFileStateChanged)
         self.fetcher.fetchFinished.connect(
             self.__onFetchFinished)
+
+        # Image previews are read and decoded off the GUI thread, so a commit
+        # diff can be shown while a large PNG is still loading.
+        self._imageDiffs = ImageDiffController(
+            self.viewer, self.fetcher, self)
 
         self._difftoolError = bytearray()
         # The external tool is long lived and chatty only when it fails, so a

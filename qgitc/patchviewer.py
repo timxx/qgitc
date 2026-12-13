@@ -2,7 +2,7 @@
 
 from typing import Dict
 
-from PySide6.QtCore import QPointF, QRectF, Qt, QUrl, Signal
+from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, QUrl, Signal
 from PySide6.QtGui import (
     QAction,
     QBrush,
@@ -196,6 +196,11 @@ class PatchViewer(SourceViewer):
     fileChanged = Signal(object)
     requestCommit = Signal(str, bool, bool)
     requestBlame = Signal(str, bool, Commit)
+    # A complete file section (marker line through its last diff line) is
+    # now in the document. The diff view uses this to preview image files.
+    fileSectionAdded = Signal(str, int, int)
+    # Ctrl+D toggles the pixel difference overlay of the image previews.
+    imageDiffToggleRequested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -213,6 +218,7 @@ class PatchViewer(SourceViewer):
         # are indexed; the commit header/message block is not.
         self._fileBlocks: Dict[str, Block] = {}
         self._openFilePath: str = None
+        self._imageLines = []
 
         # The fold strip is the content's left inset already. The viewport
         # margin in front of it only pushed the fold control and every diff
@@ -344,12 +350,20 @@ class PatchViewer(SourceViewer):
         path = self._fileMetaPath(meta)
         if block is not None and path is not None:
             self._fileBlocks[path] = block
+            self.fileSectionAdded.emit(path, startLine, endLine)
         return block
 
     def clear(self):
         self._fileBlocks.clear()
         self._openFilePath = None
+        self._imageLines.clear()
         super().clear()
+
+    def registerImageLine(self, line):
+        self._imageLines.append(line)
+
+    def imageDiffEnabled(self):
+        return any(line.showDifference() for line in self._imageLines)
 
     def fileLineForPath(self, path):
         """Viewer line of `path`'s DiffType.File marker, or None.
@@ -430,6 +444,13 @@ class PatchViewer(SourceViewer):
         self._acOpenCommit = menu.addAction(
             self.tr("&Open commit in browser"), self._onOpenCommit)
 
+        menu.addSeparator()
+        self._acImageDiff = menu.addAction(
+            self.tr("Show image &differences") + "\tCtrl+D")
+        self._acImageDiff.setCheckable(True)
+        self._acImageDiff.setVisible(False)
+        self._acImageDiff.triggered.connect(self._onToggleImageDiff)
+
         return menu
 
     def updateContextMenu(self, pos):
@@ -441,6 +462,13 @@ class PatchViewer(SourceViewer):
             enabled = self._link.type == Link.Sha1
 
         self._acOpenCommit.setEnabled(enabled)
+
+        hasImages = bool(getattr(self, "_imageLines", None))
+        self._acImageDiff.setVisible(hasImages)
+        self._acImageDiff.setChecked(hasImages and self.imageDiffEnabled())
+
+    def _onToggleImageDiff(self, checked=False):
+        self.imageDiffToggleRequested.emit()
 
     def updateLinkData(self, link, lineNo):
         if link.type == Link.Sha1:
@@ -553,9 +581,24 @@ class PatchViewer(SourceViewer):
         app.trackFeatureUsage("viwer.copy_plain_text")
 
     def keyPressEvent(self, event: QKeyEvent):
-        if event.matches(QKeySequence.Copy):
+        if event.key() == Qt.Key_D and \
+                event.modifiers() == Qt.KeyboardModifier.ControlModifier:
+            self.imageDiffToggleRequested.emit()
+        elif event.matches(QKeySequence.Copy):
             self.copyPlainText()
         elif event.modifiers() == (Qt.ControlModifier | Qt.ShiftModifier) and event.key() == Qt.Key_C:
             self.copy()
         else:
             super().keyPressEvent(event)
+
+    def event(self, evt):
+        # The main window binds Ctrl+D to "copy from current view"; while the
+        # viewer owns the focus and shows an image preview, the viewer's
+        # Ctrl+D must win instead of ending in an ambiguous shortcut.
+        if evt.type() == QEvent.ShortcutOverride \
+                and evt.key() == Qt.Key_D \
+                and evt.modifiers() == Qt.KeyboardModifier.ControlModifier \
+                and getattr(self, "_imageLines", None):
+            evt.accept()
+            return True
+        return super().event(evt)

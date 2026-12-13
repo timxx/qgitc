@@ -62,6 +62,7 @@ from qgitc.events import CodeReviewEvent, LocalChangesCommittedEvent, ShowCommit
 from qgitc.filestatus import StatusFileItemDelegate, StatusFileListModel
 from qgitc.findconstants import FindFlags
 from qgitc.gitutils import Git
+from qgitc.imagediff import ImageDiffController
 from qgitc.ntpdatetime import getNtpDateTime
 from qgitc.preferences import Preferences
 from qgitc.settings import Settings
@@ -195,6 +196,10 @@ class CommitWindow(StateWindow):
             self._onDiffAvailable)
         self._diffFetcher.fetchFinished.connect(
             self._onDiffFetchFinished)
+        # Image previews in the per-file diff view; the controller follows
+        # the fetcher and resets itself when the viewer is cleared.
+        self._imageDiffs = ImageDiffController(
+            self.ui.viewer, self._diffFetcher, self)
 
         self._filesModel = StatusFileListModel(self)
         filesProxyModel = QSortFilterProxyModel(self)

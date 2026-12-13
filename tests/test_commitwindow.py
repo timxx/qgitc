@@ -4,6 +4,7 @@ from unittest import mock
 from unittest.mock import MagicMock, patch
 
 from PySide6.QtCore import QItemSelectionModel, Qt, QThread
+from PySide6.QtGui import QColor, QImage
 from PySide6.QtTest import QSignalSpy, QTest
 from PySide6.QtWidgets import QDialog, QMessageBox
 
@@ -12,6 +13,7 @@ from qgitc.cancelevent import CancelEvent
 from qgitc.commitwindow import FileStatus
 from qgitc.events import CodeReviewEvent, LocalChangesCommittedEvent
 from qgitc.gitutils import Git
+from qgitc.imagediff import ImageDiffLine
 from qgitc.llm import AiModelBase
 from qgitc.patchviewer import InfoTextLine
 from qgitc.windowtype import WindowType
@@ -1758,3 +1760,47 @@ class TestCommitWindowUntrackedDirectory(TestBase):
 
         self.assertTrue(self.window.ui.viewer.textLineCount() > 0)
         self.assertIn("new file mode", "\n".join(self._viewerTexts()))
+
+
+class TestCommitWindowImageDiff(TestBase):
+    """The per-file diff view of the commit window previews binary images."""
+
+    def setUp(self):
+        super().setUp()
+        self.window = self.app.getWindow(WindowType.CommitWindow)
+        self.window.show()
+        self.processEvents()
+
+    def tearDown(self):
+        self.window.close()
+        self.processEvents()
+        super().tearDown()
+
+    def _imageLines(self):
+        return [line for line in self.window.ui.viewer._textLines.values()
+                if isinstance(line, ImageDiffLine)]
+
+    def test_unstaged_image_shows_side_by_side_preview(self):
+        path = os.path.join(self.gitDir.name, "image.png")
+        image = QImage(16, 8, QImage.Format_ARGB32)
+        image.fill(QColor(255, 0, 0))
+        self.assertTrue(image.save(path))
+        Git.addFiles(repoDir=self.gitDir.name, files=["image.png"])
+        Git.commit("add image", repoDir=self.gitDir.name)
+
+        image.fill(QColor(0, 0, 255))
+        self.assertTrue(image.save(path))
+
+        self.window._showDiff("image.png", ".", FileStatus.Unstaged)
+        self.wait(10000, lambda: not self._imageLines() or
+                  not self._imageLines()[0].hasBothImages())
+
+        lines = self._imageLines()
+        self.assertEqual(1, len(lines))
+        self.assertTrue(lines[0].hasBothImages())
+        self.assertTrue(lines[0].canCompare())
+        self.assertGreater(lines[0].drawnHeight(),
+                           self.window.ui.viewer.lineHeight)
+
+        self.window.ui.viewer.imageDiffToggleRequested.emit()
+        self.assertTrue(lines[0].showDifference())

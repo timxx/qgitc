@@ -58,6 +58,7 @@ class TextViewer(QAbstractScrollArea):
     findResultAvailable = Signal(list, int)
     findFinished = Signal()
     selectionChanged = Signal()
+    cleared = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -286,6 +287,63 @@ class TextViewer(QAbstractScrollArea):
             self._wrappedLineNos.add(lineNo)
             textLine.setWrapWidth(self.wrapWidth())
             self._applyWrapHeight(textLine)
+
+    def replaceTextLine(self, lineNo, textLine):
+        """Replace an existing line after it was already appended.
+
+        The diff view uses this to turn the ``Binary files ...`` line into an
+        image preview once the whole file section is known. The document
+        keeps its line count, so no block or selection has to be
+        renumbered; only the painted height may change.
+        """
+        if lineNo < 0 or lineNo >= self.textLineCount():
+            return False
+
+        old = self._textLines.get(lineNo)
+        if old is None:
+            self.textLineAt(lineNo)
+            old = self._textLines.get(lineNo)
+        if old is None:
+            return False
+
+        self._textLines[lineNo] = textLine
+        textLine.setLineNo(lineNo)
+        if textLine.wrap():
+            self._wrappedLineNos.add(lineNo)
+            textLine.setWrapWidth(self.wrapWidth())
+            self._applyWrapHeight(textLine)
+        else:
+            self._wrappedLineNos.discard(lineNo)
+            self._blockModel.setLineHeight(lineNo, self._lineHeight)
+            self._reserveDrawnHeight(lineNo, textLine)
+
+        self._adjustScrollbars()
+        self.viewport().update()
+        return True
+
+    def reflowTextLine(self, lineNo):
+        """Recompute one line's painted height, keeping the view anchored.
+
+        An image preview decodes asynchronously, and its height depends on
+        the viewport. Keeping the content still avoids a jump when the
+        reserved height grows or shrinks above the visible region.
+        """
+        textLine = self._textLines.get(lineNo)
+        if textLine is None:
+            return
+
+        oldHeight = self._blockModel.lineHeight(lineNo)
+        if textLine.wrap():
+            textLine.setWrapWidth(self.wrapWidth())
+            self._applyWrapHeight(textLine)
+        else:
+            self._reserveDrawnHeight(lineNo, textLine)
+        newHeight = self._blockModel.lineHeight(lineNo)
+
+        if newHeight != oldHeight and lineNo < self.firstVisibleLine():
+            self._keepContentStill(newHeight - oldHeight)
+        self._adjustScrollbars()
+        self.viewport().update()
 
     # -- foldable blocks ---------------------------------------------------
 
@@ -619,6 +677,7 @@ class TextViewer(QAbstractScrollArea):
         if self._findWidget:
             self._findWidget.updateFindResult([])
         self.highlightFindResult([])
+        self.cleared.emit()
 
     def hasTextLines(self):
         return self.textLineCount() > 0
@@ -1729,6 +1788,18 @@ class TextViewer(QAbstractScrollArea):
         if not textLine:
             return
 
+        if event.buttons() == Qt.NoButton:
+            hoverInfo = self._hoverInfoForLine(textLine, pos)
+            if hoverInfo is not None:
+                tooltip, cursorShape = hoverInfo
+                if tooltip:
+                    QToolTip.showText(
+                        event.globalPosition().toPoint(), tooltip)
+                else:
+                    QToolTip.hideText()
+                self.viewport().setCursor(cursorShape)
+                return
+
         offset = self._hitOffsetForPos(textLine, pos)
         if event.buttons() == Qt.LeftButton:
             self._invalidateSelection()
@@ -1768,6 +1839,18 @@ class TextViewer(QAbstractScrollArea):
         cursorShape = Qt.PointingHandCursor if (
             self._link or foldTip) else Qt.IBeamCursor
         self.viewport().setCursor(cursorShape)
+
+    def _hoverInfoForLine(self, textLine, pos):
+        hoverInfo = getattr(textLine, "hoverInfo", None)
+        if hoverInfo is None:
+            return None
+
+        x = pos.x() - self._gutterWidth
+        if not textLine.wrap():
+            x += self.horizontalScrollBar().value()
+        y = pos.y() - (self.lineTop(textLine.lineNo()) -
+                       self.verticalScrollBar().value())
+        return hoverInfo(QPointF(x, y))
 
     def contextMenuEvent(self, event):
         viewportPos = self.viewport().mapFromParent(event.pos())

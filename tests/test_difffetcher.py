@@ -29,6 +29,21 @@ class TestDiffFetcher(unittest.TestCase):
 
         return self.lineItems, self.fileItems
 
+    def test_file_started_for_binary_image(self):
+        started = []
+        self.fetcher.fileStarted.connect(
+            lambda path, sha1, cwd, repoDir: started.append(path))
+        diff_data = b'\x00'.join([
+            b'diff --git a/image.png b/image.png',
+            b'index 1111111..2222222 100644',
+            b'Binary files a/image.png and b/image.png differ',
+            b'\x00'
+        ])
+
+        self._parse_and_get_results(diff_data)
+
+        self.assertEqual(started, ["image.png"])
+
     def test_added_file(self):
         """Test parsing of a newly added file"""
         diff_data = b'\x00'.join([

@@ -15,6 +15,11 @@ class DiffFetcher(DataFetcher):
     diffAvailable = Signal(list, dict)
     # Emits (filename, state) for state updates
     fileStateChanged = Signal(str, FileState)
+    # Emits (path, sha1, cwd, repoDir) when a file marker is parsed. The
+    # image diff view uses it to bind a section to the fetch that produced
+    # it: by the time the section closes, the next sub-commit may already
+    # be the active fetch.
+    fileStarted = Signal(str, object, str, object)
 
     def __init__(self, parent=None):
         super(DiffFetcher, self).__init__(parent)
@@ -28,6 +33,7 @@ class DiffFetcher(DataFetcher):
         # Track current file being processed (for metadata in next chunk)
         self._currentFileA = None
         self._currentFileB = None
+        self._fetchSha1 = None
         # Flag set by makeArgs when sha1 is None (untracked file diff)
         self._isUntrackedDiff = False
 
@@ -88,6 +94,8 @@ class DiffFetcher(DataFetcher):
                     fullDisplayFileStr = fullFileBStr
                     self._currentFileA = fullFileAStr
                     self._currentFileB = fullFileBStr
+                    self.fileStarted.emit(
+                        fullFileBStr, self._fetchSha1, self.cwd, self._repoDir)
                 else:
                     lineItems.append((DiffType.File, fullFileA))
                     fileItems[fullFileAStr] = FileInfo(self._row)
@@ -97,6 +105,8 @@ class DiffFetcher(DataFetcher):
                     fullDisplayFileStr = fullFileAStr
                     self._currentFileA = fullFileAStr
                     self._currentFileB = None
+                    self.fileStarted.emit(
+                        fullFileAStr, self._fetchSha1, self.cwd, self._repoDir)
 
                 self._row += 1
                 self._isDiffContent = False
@@ -209,6 +219,7 @@ class DiffFetcher(DataFetcher):
         sha1: str = args[0]
         filePaths: List[str] = args[1]
         gitArgs = args[2]
+        self._fetchSha1 = sha1
 
         git_args = ["-c", "core.quotePath=false"]
 

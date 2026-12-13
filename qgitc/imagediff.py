@@ -1,0 +1,695 @@
+# -*- coding: utf-8 -*-
+
+import os
+from dataclasses import dataclass
+from typing import List, Optional
+
+from PySide6.QtCore import (
+    QBuffer,
+    QCoreApplication,
+    QIODevice,
+    QObject,
+    QRectF,
+    QRunnable,
+    QSize,
+    Qt,
+    QThreadPool,
+    Signal,
+)
+from PySide6.QtGui import (
+    QColor,
+    QFontMetrics,
+    QImage,
+    QImageReader,
+    QPainter,
+    QPalette,
+    QPen,
+)
+from PySide6.QtWidgets import QWidget
+
+from qgitc.common import logger
+from qgitc.gitutils import Git
+from qgitc.textline import TextLine
+
+# Files whose content is an image, by extension. A textconv driver may still
+# turn one into a textual diff; in that case there is no "Binary files" line
+# and the image line is not installed.
+IMAGE_SUFFIXES = {
+    ".png", ".jpg", ".jpeg", ".jpe", ".jfif", ".gif", ".bmp", ".webp",
+    ".ico", ".tif", ".tiff", ".svg", ".avif",
+}
+
+# A single image is read into memory, so bound it before git hands it over.
+MAX_IMAGE_BYTES = 32 * 1024 * 1024
+# Decode large images down to this longest side; the display never needs more.
+MAX_DECODE_DIMENSION = 2048
+
+# The viewer paints an image line inside one content width. Keep the same
+# padding as the caption row so the two panes line up with the text above.
+_LINE_PADDING = 6
+_PANE_GAP = 8
+
+# The image is fitted into the pane, never enlarged: a small image stays
+# crisp, and a big one still fits the viewport.
+_MAX_VIEWPORT_RATIO = 0.65
+
+
+def isImagePath(path: str) -> bool:
+    if not path:
+        return False
+    return os.path.splitext(path)[1].lower() in IMAGE_SUFFIXES
+
+
+@dataclass
+class ImageRequest:
+    """Everything needed to read the old/new side of one image section.
+
+    All values are snapshotted when the section closes: the fetcher may
+    already be moving on to the next sub-commit by the time the images are
+    read on a worker thread.
+    """
+
+    sha1: Optional[str]
+    cwd: str
+    revPath: str
+    localPath: str
+    oldRevPath: str = ""
+    isAdded: bool = False
+    isDeleted: bool = False
+
+    def __post_init__(self):
+        if not self.oldRevPath:
+            self.oldRevPath = self.revPath
+
+
+@dataclass
+class ImagePair:
+    oldImage: Optional[QImage] = None
+    newImage: Optional[QImage] = None
+    oldSize: Optional[QSize] = None
+    newSize: Optional[QSize] = None
+    oldError: str = ""
+    newError: str = ""
+    error: str = ""
+
+
+class _ImageTooLarge(Exception):
+    pass
+
+
+def _readGitBlob(cwd: str, rev: str) -> Optional[bytes]:
+    process = Git.run(["cat-file", "-s", rev], repoDir=cwd)
+    data, _ = process.communicate()
+    if not data:
+        return None
+    try:
+        size = int(data.strip())
+    except ValueError:
+        return None
+    if size > MAX_IMAGE_BYTES:
+        raise _ImageTooLarge()
+
+    process = Git.run(["cat-file", "-p", rev], repoDir=cwd)
+    data, _ = process.communicate()
+    if data is None:
+        return None
+    return data
+
+
+def _readLocalFile(path: str) -> Optional[bytes]:
+    if not os.path.isfile(path):
+        return None
+    if os.path.getsize(path) > MAX_IMAGE_BYTES:
+        raise _ImageTooLarge()
+    with open(path, "rb") as f:
+        return f.read()
+
+
+def _readOldSide(request: ImageRequest) -> Optional[bytes]:
+    if request.sha1 is None:
+        # Untracked file: there is no old side.
+        return None
+    if request.sha1 == Git.LUC_SHA1:
+        # Unstaged change: compare the index against the work tree.
+        return _readGitBlob(request.cwd, ":" + request.oldRevPath)
+    if request.sha1 == Git.LCC_SHA1:
+        # Staged change: compare HEAD against the index.
+        oldRev = Git.headTree(request.cwd)
+        if not oldRev or oldRev == Git.EMPTY_TREE:
+            return None
+        return _readGitBlob(request.cwd, oldRev + ":" + request.oldRevPath)
+
+    # A normal commit is compared with its first parent. For a root commit
+    # the revision does not resolve and the old side is simply absent.
+    return _readGitBlob(request.cwd,
+                        request.sha1 + "^:" + request.oldRevPath)
+
+
+def _readNewSide(request: ImageRequest) -> Optional[bytes]:
+    if request.sha1 is None or request.sha1 == Git.LUC_SHA1:
+        return _readLocalFile(request.localPath)
+    if request.sha1 == Git.LCC_SHA1:
+        return _readGitBlob(request.cwd, ":" + request.revPath)
+    return _readGitBlob(request.cwd, request.sha1 + ":" + request.revPath)
+
+
+def _decodeImage(data: bytes):
+    """Decode bytes into a QImage bounded by MAX_DECODE_DIMENSION.
+
+    Returns (image, originalSize, errorCode); a size is returned even when
+    decoding fails so the caller can still report what git held.
+    """
+    if not data:
+        return None, QSize(), "decode"
+
+    buffer = QBuffer()
+    buffer.setData(data)
+    if not buffer.open(QIODevice.OpenModeFlag.ReadOnly):
+        return None, QSize(), "decode"
+
+    reader = QImageReader(buffer)
+    reader.setAutoTransform(True)
+    size = reader.size()
+    if size.isValid() and size.width() > 0 and size.height() > 0:
+        longest = max(size.width(), size.height())
+        if longest > MAX_DECODE_DIMENSION:
+            reader.setScaledSize(size.scaled(
+                MAX_DECODE_DIMENSION, MAX_DECODE_DIMENSION,
+                Qt.AspectRatioMode.KeepAspectRatio))
+    image = reader.read()
+    if image.isNull():
+        return None, size, "decode"
+
+    if not size.isValid() or size.isEmpty():
+        size = image.size()
+    # Some formats (SVG without an intrinsic size) report no size up front;
+    # bound what was actually decoded as well.
+    if image.width() > MAX_DECODE_DIMENSION or \
+            image.height() > MAX_DECODE_DIMENSION:
+        image = image.scaled(
+            MAX_DECODE_DIMENSION, MAX_DECODE_DIMENSION,
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation)
+    return image, size, ""
+
+
+def _loadSide(readFunc) -> tuple:
+    try:
+        data = readFunc()
+    except _ImageTooLarge:
+        return None, QSize(), "too-large"
+    except OSError:
+        logger.exception("Failed to read image")
+        return None, QSize(), "read"
+
+    if data is None:
+        return None, QSize(), ""
+    return _decodeImage(data)
+
+
+def loadImagePair(request: ImageRequest) -> ImagePair:
+    oldImage, oldSize, oldError = _loadSide(lambda: _readOldSide(request))
+    newImage, newSize, newError = _loadSide(lambda: _readNewSide(request))
+
+    pair = ImagePair(oldImage=oldImage, newImage=newImage,
+                     oldSize=oldSize, newSize=newSize,
+                     oldError=oldError, newError=newError)
+    if oldImage is None and newImage is None:
+        pair.error = oldError or newError or "missing"
+    return pair
+
+
+def createDifferenceOverlay(oldImage: QImage, newImage: QImage,
+                            size: Optional[QSize] = None) -> Optional[QImage]:
+    """Return a red image whose alpha marks pixels that differ.
+
+    The overlay is drawn over the new image, so a changed pixel is tinted
+    instead of replacing it: both the new pixels and the change stand out.
+    Only images of the same size can be compared pixel by pixel.
+    """
+    if oldImage is None or newImage is None:
+        return None
+    if oldImage.isNull() or newImage.isNull():
+        return None
+    if oldImage.size() != newImage.size():
+        return None
+
+    if size is None:
+        size = oldImage.size()
+    if size.width() <= 0 or size.height() <= 0:
+        return None
+
+    scaledSize = QSize(int(round(size.width())), int(round(size.height())))
+    if oldImage.size() != scaledSize:
+        oldImage = oldImage.scaled(scaledSize,
+                                   Qt.AspectRatioMode.IgnoreAspectRatio,
+                                   Qt.TransformationMode.SmoothTransformation)
+    if newImage.size() != scaledSize:
+        newImage = newImage.scaled(scaledSize,
+                                   Qt.AspectRatioMode.IgnoreAspectRatio,
+                                   Qt.TransformationMode.SmoothTransformation)
+
+    difference = QImage(scaledSize, QImage.Format_ARGB32)
+    difference.fill(Qt.GlobalColor.black)
+    painter = QPainter(difference)
+    painter.setCompositionMode(
+        QPainter.CompositionMode.CompositionMode_Difference)
+    painter.drawImage(0, 0, oldImage)
+    painter.drawImage(0, 0, newImage)
+    painter.end()
+
+    mask = difference.convertToFormat(QImage.Format_Grayscale8)
+    overlay = QImage(scaledSize, QImage.Format_ARGB32)
+    overlay.fill(QColor(255, 0, 0))
+    overlay.setAlphaChannel(mask)
+    return overlay
+
+
+class ImageLoadSignals(QObject):
+    finished = Signal(int, object)
+
+
+class ImageLoadTask(QRunnable):
+    def __init__(self, token: int, request: ImageRequest,
+                 signals: ImageLoadSignals):
+        super().__init__()
+        self._token = token
+        self._request = request
+        self._signals = signals
+        self.setAutoDelete(True)
+
+    def run(self):
+        try:
+            pair = loadImagePair(self._request)
+        except Exception:
+            logger.exception("Failed to load image for %s", self._request.revPath)
+            pair = ImagePair(error="read")
+        self._signals.finished.emit(self._token, pair)
+
+
+@dataclass
+class _Pane:
+    captionRect: QRectF
+    imageRect: QRectF
+    label: str
+    image: Optional[QImage]
+    error: str
+    size: Optional[QSize] = None
+
+
+@dataclass
+class _LineLayout:
+    width: int
+    height: int
+    panes: List[_Pane]
+
+
+class ImageDiffLine(TextLine):
+    """One patch line replaced by a side-by-side image preview.
+
+    TextLine's layout machinery is not used: the line reserves its own
+    drawn height and paints the captions and images itself. Heights are
+    reported through drawnHeight()/visualLineCount() so the block model and
+    the wrapped-line reflow keep working unchanged.
+    """
+
+    def __init__(self, viewer: QWidget, path: str, text: str,
+                 added: bool = False, deleted: bool = False):
+        super().__init__(text, viewer.font())
+        self._viewer = viewer
+        self._path = path
+        self._isAdded = added
+        self._isDeleted = deleted
+        self._oldImage: Optional[QImage] = None
+        self._newImage: Optional[QImage] = None
+        self._oldSize: Optional[QSize] = None
+        self._newSize: Optional[QSize] = None
+        self._oldError = ""
+        self._newError = ""
+        self._pairError = ""
+        self._loading = True
+        self._showDifference = False
+        self._diffKey = None
+        self._diffOverlay: Optional[QImage] = None
+        self.setWrap(True)
+
+    @staticmethod
+    def tr(text: str) -> str:
+        return QCoreApplication.translate("ImageDiffLine", text)
+
+    def path(self):
+        return self._path
+
+    def setResult(self, pair: ImagePair):
+        self._loading = False
+        self._oldImage = pair.oldImage
+        self._newImage = pair.newImage
+        self._oldSize = pair.oldSize
+        self._newSize = pair.newSize
+        self._oldError = pair.oldError
+        self._newError = pair.newError
+        self._pairError = pair.error
+        self._diffKey = None
+        self._diffOverlay = None
+        if self.lineNo() >= 0:
+            self._viewer.reflowTextLine(self.lineNo())
+
+    def setShowDifference(self, show: bool):
+        if show == self._showDifference:
+            return
+        self._showDifference = show
+        self._viewer.viewport().update()
+
+    def showDifference(self):
+        return self._showDifference
+
+    def hasBothImages(self):
+        return self._oldImage is not None and self._newImage is not None
+
+    def canCompare(self):
+        return self.hasBothImages() and self._oldSize == self._newSize
+
+    # -- geometry ----------------------------------------------------------
+
+    def visualLineCount(self):
+        return 1
+
+    def rowWidth(self, row):
+        return self._availableWidth()
+
+    def boundingRect(self):
+        return QRectF(0, 0, self._availableWidth(), self.drawnHeight())
+
+    def drawnHeight(self):
+        return self._previewLayout().height
+
+    def _availableWidth(self):
+        width = self.wrapWidth()
+        if not width:
+            width = self._viewer.wrapWidth()
+        return max(1, width)
+
+    def _entries(self):
+        if self._isAdded:
+            return [(self._newImage, self._newError, self._newSize)]
+        if self._isDeleted:
+            return [(self._oldImage, self._oldError, self._oldSize)]
+        return [(self._oldImage, self._oldError, self._oldSize),
+                (self._newImage, self._newError, self._newSize)]
+
+    def _caption(self, index, count):
+        parts = []
+        # The patch header already says a file is new or deleted; repeating it
+        # above the preview only adds noise. Old/New stay because they name
+        # the two sides of a comparison.
+        if not (self._isAdded or self._isDeleted):
+            label = self.tr("Old") if index == 0 else self.tr("New")
+            parts.append(label)
+        # Pixel sizes are shown on hover instead: a permanent "2048×1152"
+        # above every preview is visual noise.
+        if self.hasBothImages() and not self.canCompare() \
+                and index == count - 1:
+            parts.append(self.tr("sizes differ"))
+        return "  ·  ".join(parts)
+
+    def _errorText(self, code: str) -> str:
+        if code == "too-large":
+            return self.tr("Image too large")
+        if code == "decode":
+            return self.tr("Cannot decode image")
+        if code == "read":
+            return self.tr("Cannot read image")
+        if code == "missing":
+            return self.tr("Image not found")
+        return self.tr("No image")
+
+    def _previewLayout(self):
+        width = self._availableWidth()
+        lineHeight = self._viewer.lineHeight
+        entries = self._entries()
+        count = len(entries)
+        labels = [self._caption(i, count) for i in range(count)]
+
+        available = width - 2 * _LINE_PADDING - _PANE_GAP * (count - 1)
+        paneWidth = max(1, available // count)
+
+        viewHeight = self._viewer.viewport().height()
+        maxHeight = max(lineHeight * 4, int(viewHeight * _MAX_VIEWPORT_RATIO))
+
+        imageSizes = []
+        for image, _, _ in entries:
+            if image is None or image.isNull():
+                imageSizes.append(QSize(0, 0))
+            else:
+                imageSizes.append(image.size())
+
+        maxWidth = max([s.width() for s in imageSizes] or [0])
+        maxImgHeight = max([s.height() for s in imageSizes] or [0])
+        scale = 1.0
+        if maxWidth > 0 and maxImgHeight > 0:
+            scale = min(1.0, paneWidth / maxWidth, maxHeight / maxImgHeight)
+        scale = max(scale, 0.0)
+
+        displaySizes = [
+            QSize(max(1, round(s.width() * scale)),
+                  max(1, round(s.height() * scale)))
+            if s.width() > 0 and s.height() > 0 else QSize(0, 0)
+            for s in imageSizes]
+
+        captionHeight = lineHeight if any(labels) else 0
+        top = captionHeight + _LINE_PADDING // 2
+        if not captionHeight:
+            top = _LINE_PADDING
+        rowHeight = max(
+            [s.height() for s in displaySizes] + [lineHeight * 2])
+        height = top + rowHeight + _LINE_PADDING
+
+        panes = []
+        for i, (image, error, size) in enumerate(entries):
+            paneX = _LINE_PADDING + i * (paneWidth + _PANE_GAP)
+            captionRect = QRectF(paneX, 0, paneWidth, captionHeight)
+            displaySize = displaySizes[i]
+            imageX = paneX + (paneWidth - displaySize.width()) / 2
+            imageRect = QRectF(imageX, top, displaySize.width(),
+                               displaySize.height())
+            if displaySize.isEmpty():
+                imageRect = QRectF(paneX, top, paneWidth,
+                                   lineHeight * 2)
+            panes.append(_Pane(captionRect, imageRect,
+                               labels[i], image, error, size))
+
+        return _LineLayout(width, height, panes)
+
+    def hoverInfo(self, pos):
+        """Tooltip and cursor for a point in line coordinates."""
+        layout = self._previewLayout()
+        for pane in layout.panes:
+            if not pane.imageRect.contains(pos):
+                continue
+            if pane.size is None or pane.size.isEmpty():
+                return "", Qt.CursorShape.ArrowCursor
+            text = "{}×{}".format(pane.size.width(), pane.size.height())
+            if pane.label:
+                text = "{}: {}".format(pane.label, text)
+            return text, Qt.CursorShape.ArrowCursor
+        return None
+
+    # -- painting ----------------------------------------------------------
+
+    def draw(self, painter: QPainter, pos, selections=[], clip=QRectF()):
+        layout = self._previewLayout()
+        palette = self._viewer.palette()
+        textColor = palette.color(QPalette.ColorRole.Text)
+        disabledColor = palette.color(
+            QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text)
+        borderColor = palette.color(QPalette.ColorRole.Mid)
+
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+        painter.setFont(self._font)
+
+        metrics = QFontMetrics(self._font)
+        for pane in layout.panes:
+            captionRect = pane.captionRect.translated(pos)
+            imageRect = pane.imageRect.translated(pos)
+
+            if pane.label:
+                painter.setPen(textColor)
+                caption = metrics.elidedText(
+                    pane.label, Qt.TextElideMode.ElideRight,
+                    int(captionRect.width()))
+                painter.drawText(captionRect,
+                                 Qt.AlignmentFlag.AlignLeft |
+                                 Qt.AlignmentFlag.AlignVCenter,
+                                 caption)
+
+            painter.fillRect(imageRect, palette.color(
+                QPalette.ColorRole.AlternateBase))
+            if pane.image is not None and not pane.image.isNull():
+                painter.setPen(QPen(borderColor, 1))
+                painter.drawRect(imageRect.adjusted(0, 0, -1, -1))
+                painter.drawImage(imageRect, pane.image,
+                                  QRectF(pane.image.rect()))
+            else:
+                pen = QPen(borderColor, 1)
+                pen.setStyle(Qt.PenStyle.DashLine)
+                painter.setPen(pen)
+                painter.drawRect(imageRect.adjusted(0, 0, -1, -1))
+                if self._loading:
+                    message = self.tr("Loading...")
+                else:
+                    message = self._errorText(pane.error or self._pairError)
+                painter.setPen(disabledColor)
+                painter.drawText(imageRect,
+                                 Qt.AlignmentFlag.AlignCenter |
+                                 Qt.TextFlag.TextWordWrap,
+                                 message)
+
+        if self._showDifference and self.canCompare():
+            newPane = layout.panes[-1]
+            imageRect = newPane.imageRect.translated(pos)
+            overlay = self._differenceOverlay(newPane.imageRect.size())
+            if overlay is not None:
+                painter.drawImage(imageRect, overlay,
+                                  QRectF(overlay.rect()))
+
+        painter.restore()
+
+    def _differenceOverlay(self, size: QSize) -> Optional[QImage]:
+        if self._oldImage is None or self._newImage is None:
+            return None
+        if self._oldSize != self._newSize:
+            return None
+
+        key = (int(size.width()), int(size.height()))
+        if self._diffKey == key:
+            return self._diffOverlay
+
+        self._diffKey = key
+        self._diffOverlay = createDifferenceOverlay(
+            self._oldImage, self._newImage, size)
+        return self._diffOverlay
+
+
+class ImageDiffController(QObject):
+    """Turns binary file sections of a PatchViewer into image previews.
+
+    The viewer announces every finished file section; the controller replaces
+    its binary footer with an ImageDiffLine and loads the two sides in the
+    background pool. One controller owns the previews of one viewer/fetcher
+    pair, so windows that embed a PatchViewer only have to create it.
+    """
+
+    def __init__(self, viewer, fetcher, parent=None):
+        super().__init__(parent)
+        self._viewer = viewer
+        self._fetcher = fetcher
+        self._lines = []
+        self._loads = {}
+        self._token = 0
+        self._showDifference = False
+        # path -> (sha1, cwd, repoDir), bound when the file marker is parsed
+        self._sections = {}
+        self._signals = ImageLoadSignals(self)
+        self._signals.finished.connect(self._onLoaded)
+        self._pool = QThreadPool(self)
+        self._pool.setMaxThreadCount(2)
+
+        viewer.fileSectionAdded.connect(self._onSectionAdded)
+        viewer.imageDiffToggleRequested.connect(self.toggleDifference)
+        viewer.cleared.connect(self.clear)
+        fetcher.fileStarted.connect(self._onFileStarted)
+
+    def clear(self):
+        self._lines.clear()
+        self._loads.clear()
+        self._sections.clear()
+        self._showDifference = False
+
+    def _onFileStarted(self, path, sha1, cwd, repoDir):
+        # The section itself is registered later; keep the fetch context that
+        # produced the marker even if the next fetch starts in between.
+        self._sections[path] = (sha1, cwd, repoDir)
+
+    def _onSectionAdded(self, path, startLine, endLine):
+        if not isImagePath(path):
+            return
+        info = self._sections.get(path)
+        if info is None:
+            return
+
+        lastLine = self._viewer.textLineAt(endLine)
+        if lastLine is None or isinstance(lastLine, ImageDiffLine):
+            return
+        # A textconv-configured image keeps its textual patch; only a binary
+        # footer means no useful text is available.
+        if not lastLine.text().startswith("Binary files "):
+            return
+
+        sha1, cwd, repoDir = info
+        sectionTexts = []
+        for lineNo in range(startLine, endLine + 1):
+            textLine = self._viewer.textLineAt(lineNo)
+            if textLine is not None:
+                sectionTexts.append(textLine.text())
+        request = self._makeRequest(path, sha1, cwd, repoDir, sectionTexts)
+
+        line = ImageDiffLine(self._viewer, path, lastLine.text(),
+                             request.isAdded, request.isDeleted)
+        if not self._viewer.replaceTextLine(endLine, line):
+            return
+        self._lines.append(line)
+        self._viewer.registerImageLine(line)
+
+        self._token += 1
+        token = self._token
+        self._loads[token] = line
+        self._pool.start(ImageLoadTask(token, request, self._signals))
+
+    def _makeRequest(self, path, sha1, cwd, repoDir, sectionTexts):
+        normalized = path.replace("\\", "/")
+        revPath = normalized
+        if repoDir and repoDir != ".":
+            prefix = repoDir.replace("\\", "/").rstrip("/") + "/"
+            if normalized.startswith(prefix):
+                revPath = normalized[len(prefix):]
+
+        oldRevPath = revPath
+        isAdded = False
+        isDeleted = False
+        for text in sectionTexts:
+            if text.startswith("new file mode"):
+                isAdded = True
+            elif text.startswith("deleted file mode"):
+                isDeleted = True
+            elif text.startswith("rename from "):
+                oldRevPath = text[len("rename from "):]
+            elif text.startswith("copy from "):
+                oldRevPath = text[len("copy from "):]
+
+        return ImageRequest(
+            sha1=sha1,
+            cwd=cwd,
+            revPath=revPath,
+            oldRevPath=oldRevPath,
+            localPath=os.path.join(cwd, revPath),
+            isAdded=isAdded,
+            isDeleted=isDeleted)
+
+    def _onLoaded(self, token, pair):
+        line = self._loads.pop(token, None)
+        if line is None:
+            return
+        # A new fetch may already have replaced the document, and an insertion
+        # may have moved the line; only apply the result to the live line.
+        if line.lineNo() < 0 or \
+                self._viewer.textLineAt(line.lineNo()) is not line:
+            return
+        line.setResult(pair)
+
+    def toggleDifference(self):
+        if not self._lines:
+            return
+        self._showDifference = not self._showDifference
+        for line in self._lines:
+            line.setShowDifference(self._showDifference)
