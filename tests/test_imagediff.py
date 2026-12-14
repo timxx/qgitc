@@ -213,8 +213,9 @@ class ImageDiffTest(TestBase):
         self.assertNotIn("×", caption)
         self.assertEqual("", caption)
 
-    def test_caption_names_the_two_sides_without_size(self):
+    def test_caption_is_empty_and_hover_names_the_sides(self):
         viewer = PatchViewer()
+        viewer.resize(600, 400)
         line = ImageDiffLine(viewer, "image.png", "Binary files differ")
         image = QImage(40, 30, QImage.Format_ARGB32)
         image.fill(QColor(1, 2, 3))
@@ -222,10 +223,34 @@ class ImageDiffTest(TestBase):
                                  oldSize=image.size(),
                                  newSize=image.size()))
 
-        self.assertEqual(ImageDiffLine.tr("Old"), line._caption(0, 2))
-        self.assertEqual(ImageDiffLine.tr("New"), line._caption(1, 2))
+        # nothing is painted above the panes; the side names are hover-only
+        self.assertEqual("", line._caption(0, 2))
+        self.assertEqual("", line._caption(1, 2))
+        layout = line._previewLayout()
+        self.assertEqual(0, layout.panes[0].captionRect.height())
+
+        oldInfo = line.hoverInfo(layout.panes[0].imageRect.center())
+        newInfo = line.hoverInfo(layout.panes[1].imageRect.center())
+        self.assertTrue(oldInfo[0].startswith(ImageDiffLine.tr("Old") + ": "))
+        self.assertTrue(newInfo[0].startswith(ImageDiffLine.tr("New") + ": "))
         self.assertNotIn("×", line._caption(0, 2))
         self.assertNotIn("Ctrl+D", line._caption(1, 2))
+
+    def test_size_mismatch_is_the_only_painted_caption(self):
+        viewer = PatchViewer()
+        viewer.resize(600, 400)
+        line = ImageDiffLine(viewer, "image.png", "Binary files differ")
+        old = QImage(20, 10, QImage.Format_ARGB32)
+        old.fill(QColor(255, 0, 0))
+        new = QImage(40, 30, QImage.Format_ARGB32)
+        new.fill(QColor(0, 0, 255))
+        line.setResult(ImagePair(oldImage=old, newImage=new,
+                                 oldSize=old.size(), newSize=new.size()))
+
+        self.assertEqual("", line._caption(0, 2))
+        self.assertEqual(ImageDiffLine.tr("sizes differ"), line._caption(1, 2))
+        layout = line._previewLayout()
+        self.assertGreater(layout.panes[0].captionRect.height(), 0)
 
     def test_hover_reports_pane_size_and_arrow_cursor(self):
         viewer = PatchViewer()
@@ -334,6 +359,77 @@ class ImageDiffViewTest(TestBase):
         Git.commit(message, repoDir=self.gitDir.name)
         return Git.checkOutput(["rev-parse", "HEAD"],
                                repoDir=self.gitDir.name).decode().strip()
+
+    def _commitImageWithTrailingText(self, color, text):
+        _makeImage(os.path.join(self.gitDir.name, "image.png"), color)
+        with open(os.path.join(self.gitDir.name, "ztext.txt"), "w") as f:
+            f.write(text)
+        Git.addFiles(repoDir=self.gitDir.name,
+                     files=["image.png", "ztext.txt"])
+        Git.commit("commit", repoDir=self.gitDir.name)
+        return Git.checkOutput(["rev-parse", "HEAD"],
+                               repoDir=self.gitDir.name).decode().strip()
+
+    def _showCommit(self, commit):
+        view = DiffView()
+        view.setBranchDir(self.gitDir.name)
+        done = []
+        view.endFetch.connect(lambda: done.append(1))
+        view._doShowCommit(commit)
+        self.wait(10000, lambda: not done)
+        return view
+
+    def test_commit_previews_image_before_other_file(self):
+        """An image section followed by another file still shows its preview.
+
+        The diff parser keeps one blank separator line just before every file
+        marker, so a finished section normally ends with that blank line instead
+        of its binary footer -- only the last section of a fetch used to end
+        with the footer itself.
+        """
+        first = self._commitImageWithTrailingText(QColor(255, 0, 0), "one")
+        second = self._commitImageWithTrailingText(QColor(0, 0, 255), "two")
+
+        commit = Commit()
+        commit.sha1 = second
+        commit.comments = "commit"
+        commit.parents = [first]
+        commit.subCommits = []
+
+        settings = self.app.settings()
+        sortByFile = settings.sortDiffByFile()
+        try:
+            for sort in (False, True):
+                with self.subTest(sortByFile=sort):
+                    settings.setSortDiffByFile(sort)
+                    self._checkNonLastImageSection(commit)
+        finally:
+            settings.setSortDiffByFile(sortByFile)
+
+    def _checkNonLastImageSection(self, commit):
+        view = self._showCommit(commit)
+        try:
+            def imageLines():
+                return [tl for tl in view.viewer._textLines.values()
+                        if isinstance(tl, ImageDiffLine)]
+
+            self.wait(10000, lambda: not imageLines() or
+                      not imageLines()[0].hasBothImages())
+            lines = imageLines()
+            self.assertEqual(1, len(lines))
+            self.assertTrue(lines[0].hasBothImages())
+
+            ordered = [tl for _, tl in sorted(view.viewer._textLines.items())]
+            index = ordered.index(lines[0])
+            # the separator blank and the next file section stay untouched
+            self.assertEqual("", ordered[index + 1].text())
+            nextMarker = view.viewer.fileLineForPath("ztext.txt")
+            self.assertIsNotNone(nextMarker)
+            self.assertIs(ordered[index + 2],
+                          view.viewer.textLineAt(nextMarker))
+        finally:
+            view.deleteLater()
+            self.processEvents()
 
     def test_commit_shows_side_by_side_preview(self):
         first = self._commitImage("image.png", QColor(255, 0, 0), "add")

@@ -291,7 +291,8 @@ class ImageLoadTask(QRunnable):
 class _Pane:
     captionRect: QRectF
     imageRect: QRectF
-    label: str
+    label: str  # side name, hover tooltip only
+    caption: str  # painted warning, "" when there is none
     image: Optional[QImage]
     error: str
     size: Optional[QSize] = None
@@ -308,7 +309,7 @@ class ImageDiffLine(TextLine):
     """One patch line replaced by a side-by-side image preview.
 
     TextLine's layout machinery is not used: the line reserves its own
-    drawn height and paints the captions and images itself. Heights are
+    drawn height and paints the images itself. Heights are
     reported through drawnHeight()/visualLineCount() so the block model and
     the wrapped-line reflow keep working unchanged.
     """
@@ -398,19 +399,23 @@ class ImageDiffLine(TextLine):
                 (self._newImage, self._newError, self._newSize)]
 
     def _caption(self, index, count):
-        parts = []
-        # The patch header already says a file is new or deleted; repeating it
-        # above the preview only adds noise. Old/New stay because they name
-        # the two sides of a comparison.
-        if not (self._isAdded or self._isDeleted):
-            label = self.tr("Old") if index == 0 else self.tr("New")
-            parts.append(label)
-        # Pixel sizes are shown on hover instead: a permanent "2048×1152"
-        # above every preview is visual noise.
+        """Warning painted above the preview, or "" when there is none.
+
+        Old/New and the pixel sizes live in the hover tooltip: naming the two
+        sides above every preview is noise, and the patch header already says
+        whether a file is new or deleted. Only a size mismatch, which blocks
+        the difference view, needs to be said out loud.
+        """
         if self.hasBothImages() and not self.canCompare() \
                 and index == count - 1:
-            parts.append(self.tr("sizes differ"))
-        return "  ·  ".join(parts)
+            return self.tr("sizes differ")
+        return ""
+
+    def _hoverLabel(self, index):
+        """Side name for the hover tooltip; never painted."""
+        if self._isAdded or self._isDeleted:
+            return ""
+        return self.tr("Old") if index == 0 else self.tr("New")
 
     def _errorText(self, code: str) -> str:
         if code == "too-large":
@@ -428,7 +433,8 @@ class ImageDiffLine(TextLine):
         lineHeight = self._viewer.lineHeight
         entries = self._entries()
         count = len(entries)
-        labels = [self._caption(i, count) for i in range(count)]
+        labels = [self._hoverLabel(i) for i in range(count)]
+        captions = [self._caption(i, count) for i in range(count)]
 
         available = width - 2 * _LINE_PADDING - _PANE_GAP * (count - 1)
         paneWidth = max(1, available // count)
@@ -456,7 +462,7 @@ class ImageDiffLine(TextLine):
             if s.width() > 0 and s.height() > 0 else QSize(0, 0)
             for s in imageSizes]
 
-        captionHeight = lineHeight if any(labels) else 0
+        captionHeight = lineHeight if any(captions) else 0
         top = captionHeight + _LINE_PADDING // 2
         if not captionHeight:
             top = _LINE_PADDING
@@ -476,7 +482,7 @@ class ImageDiffLine(TextLine):
                 imageRect = QRectF(paneX, top, paneWidth,
                                    lineHeight * 2)
             panes.append(_Pane(captionRect, imageRect,
-                               labels[i], image, error, size))
+                               labels[i], captions[i], image, error, size))
 
         return _LineLayout(width, height, panes)
 
@@ -513,10 +519,10 @@ class ImageDiffLine(TextLine):
             captionRect = pane.captionRect.translated(pos)
             imageRect = pane.imageRect.translated(pos)
 
-            if pane.label:
+            if pane.caption:
                 painter.setPen(textColor)
                 caption = metrics.elidedText(
-                    pane.label, Qt.TextElideMode.ElideRight,
+                    pane.caption, Qt.TextElideMode.ElideRight,
                     int(captionRect.width()))
                 painter.drawText(captionRect,
                                  Qt.AlignmentFlag.AlignLeft |
@@ -618,12 +624,8 @@ class ImageDiffController(QObject):
         if info is None:
             return
 
-        lastLine = self._viewer.textLineAt(endLine)
-        if lastLine is None or isinstance(lastLine, ImageDiffLine):
-            return
-        # A textconv-configured image keeps its textual patch; only a binary
-        # footer means no useful text is available.
-        if not lastLine.text().startswith("Binary files "):
+        footerLineNo, lastLine = self._findBinaryFooter(startLine, endLine)
+        if lastLine is None:
             return
 
         sha1, cwd, repoDir = info
@@ -636,7 +638,7 @@ class ImageDiffController(QObject):
 
         line = ImageDiffLine(self._viewer, path, lastLine.text(),
                              request.isAdded, request.isDeleted)
-        if not self._viewer.replaceTextLine(endLine, line):
+        if not self._viewer.replaceTextLine(footerLineNo, line):
             return
         self._lines.append(line)
         self._viewer.registerImageLine(line)
@@ -645,6 +647,30 @@ class ImageDiffController(QObject):
         token = self._token
         self._loads[token] = line
         self._pool.start(ImageLoadTask(token, request, self._signals))
+
+    def _findBinaryFooter(self, startLine, endLine):
+        """Find the binary footer that closes a file section.
+
+        The diff parser emits one blank separator line in front of every file
+        marker (see DiffFetcher.parse), so a finished section usually ends with
+        that blank line rather than with its footer: every section but the last
+        one of a fetch would otherwise be rejected here. Empty lines between the
+        footer and the section end are skipped, and a textconv-configured image
+        keeps its textual patch since only a binary footer means no useful text
+        is available.
+        """
+        for lineNo in range(endLine, startLine - 1, -1):
+            textLine = self._viewer.textLineAt(lineNo)
+            if textLine is None or isinstance(textLine, ImageDiffLine):
+                return None, None
+            text = textLine.text()
+            if not text.strip():
+                continue
+            if text.startswith("Binary files "):
+                return lineNo, textLine
+            return None, None
+
+        return None, None
 
     def _makeRequest(self, path, sha1, cwd, repoDir, sectionTexts):
         normalized = path.replace("\\", "/")
