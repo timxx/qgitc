@@ -419,7 +419,12 @@ class ImageDiffViewTest(TestBase):
             self.assertEqual(1, len(lines))
             self.assertTrue(lines[0].hasBothImages())
 
-            ordered = [tl for _, tl in sorted(view.viewer._textLines.items())]
+            # Every line has to come from the document API: with sorting on, a
+            # file section is inserted as raw text and converted one line per
+            # event-loop turn, so _textLines can still be a prefix of the
+            # document when the preview finishes loading before the sweep does.
+            ordered = [view.viewer.textLineAt(n)
+                       for n in range(view.viewer.textLineCount())]
             index = ordered.index(lines[0])
             # the separator blank and the next file section stay untouched
             self.assertEqual("", ordered[index + 1].text())
