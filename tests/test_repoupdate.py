@@ -258,6 +258,55 @@ class TestDiscoverNestedSubmodule(TestBase):
             self.assertNotIn("child/nested", paths)
 
 
+class TestDiscoverSubmoduleWithMissingSuperproject(TestBase):
+
+    def testSubmoduleAddsItsSuperprojectWhenTheScanMissedIt(self):
+        """A submodule stays with its superproject even when the scan of the
+        working copy did not report the superproject itself.
+
+        The submodule scan is asynchronous and only reports the repositories
+        it saw; a submodule found without its owning repository must not be
+        pulled on its own, it has to be updated through its superproject.
+        """
+        childDir = os.path.join(self.gitDir.name, "container", "child")
+        createRepo(childDir)
+
+        with TemporaryDirectory() as subDir:
+            createRepo(subDir)
+            addSubmoduleRepo(childDir, subDir, "nested")
+
+            units = buildUpdateUnits(
+                self.gitDir.name, [".", "container/child/nested"])
+            paths = [unit.relativePath for unit in units]
+            self.assertEqual(paths, [".", "container/child"])
+            self.assertTrue(units[1].hasSubmodules)
+
+    def testSubmoduleClonedOnItsOwnIsNotAUnit(self):
+        """A submodule the user cloned by hand still belongs to the parent.
+
+        Such a clone owns its ``.git`` directory, so only the ``.gitmodules``
+        of the parent tells that it is not an independent repository.
+        """
+        childDir = os.path.join(self.gitDir.name, "child")
+        createRepo(childDir)
+
+        with TemporaryDirectory() as subDir:
+            createRepo(subDir)
+            addSubmoduleRepo(childDir, subDir, "nested")
+
+            nestedDir = os.path.join(childDir, "nested")
+            os.remove(os.path.join(nestedDir, ".git"))
+            Git.checkOutput(["init", "-bmain"], repoDir=nestedDir)
+
+            self.assertFalse(isSubmoduleRepo(nestedDir))
+
+            units = buildUpdateUnits(
+                self.gitDir.name, [".", "child", "child/nested"])
+            paths = [unit.relativePath for unit in units]
+            self.assertEqual(paths, [".", "child"])
+            self.assertNotIn("child/nested", paths)
+
+
 class TestUpdateUnit(TestBase):
 
     def testPullsNewCommit(self):

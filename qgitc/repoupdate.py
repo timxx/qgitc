@@ -16,6 +16,7 @@ pulls one of them, including the recursive submodule checkout when the unit
 uses submodules.
 """
 
+import configparser
 import os
 import re
 from dataclasses import dataclass
@@ -200,20 +201,111 @@ def _isInside(path, parentDir):
     return path.startswith(parentDir + os.sep)
 
 
-def isSubmoduleOfUnit(unit, candidates):
-    """Return whether *unit* is a submodule working tree of *candidates*.
+def _isInWorkingCopy(path, rootDir):
+    """Return whether *path* is *rootDir* itself or a directory below it."""
+    return os.path.normcase(os.path.abspath(path)) == \
+        os.path.normcase(os.path.abspath(rootDir)) or _isInside(path, rootDir)
 
-    Only a repository that manages submodules can own one, so the git query
-    runs only for repositories nested below such a working tree; the usual
-    sibling layout costs no git process at all.
+
+def _superprojectOfGitDir(gitDir):
+    """Return the working tree owning *gitDir* as a submodule, or ``None``.
+
+    A submodule's git directory is ``<superproject>/.git/modules/<path>``, so
+    the part before ``.git/modules`` names the superproject without running
+    git.
     """
-    for other in candidates:
-        if other is unit or not _isInside(unit.absolutePath, other.absolutePath):
-            continue
-        if hasSubmodules(other.absolutePath) and \
-                isSubmoduleRepo(unit.absolutePath):
-            return True
-    return False
+    normalized = os.path.abspath(gitDir).replace("\\", "/")
+    marker = "/.git/modules/"
+    index = normalized.lower().find(marker)
+    if index < 0:
+        return None
+    return os.path.abspath(normalized[:index].replace("/", os.sep))
+
+
+def _declaredSubmodulePaths(repoDir, cache):
+    """Return the submodule paths *repoDir* declares in its ``.gitmodules``."""
+    key = os.path.normcase(os.path.abspath(repoDir))
+    paths = cache.get(key)
+    if paths is not None:
+        return paths
+
+    paths = set()
+    gitModules = os.path.join(repoDir, ".gitmodules")
+    if os.path.isfile(gitModules):
+        parser = configparser.RawConfigParser()
+        try:
+            with open(gitModules, "r", encoding="utf-8") as f:
+                parser.read_file(f)
+        except (OSError, UnicodeError, configparser.Error) as e:
+            logger.warning("cannot read %s: %s", gitModules, e)
+        else:
+            for section in parser.sections():
+                path = parser.get(section, "path", fallback="")
+                if path:
+                    paths.add(path.replace("\\", "/").strip("/"))
+    cache[key] = paths
+    return paths
+
+
+def _declaredSubmoduleSuperproject(directory, rootDir, cache):
+    """Return the ancestor repository declaring *directory* as a submodule.
+
+    A submodule that was cloned by hand owns its ``.git`` directory, so the
+    git directory layout does not tell that it is a submodule; the owning
+    repository still lists it in its ``.gitmodules``.
+    """
+    rootKey = os.path.normcase(os.path.abspath(rootDir))
+    parent = os.path.dirname(os.path.abspath(directory))
+    while True:
+        parentKey = os.path.normcase(parent)
+        if parentKey != rootKey and not _isInside(parent, rootDir):
+            return None
+        if hasSubmodules(parent) and Git.isRepoRoot(parent):
+            relative = os.path.relpath(directory, parent).replace("\\", "/")
+            if relative in _declaredSubmodulePaths(parent, cache):
+                return parent
+        if parentKey == rootKey:
+            return None
+        parent = os.path.dirname(parent)
+
+
+def superprojectOf(directory, rootDir=None, submoduleCache=None):
+    """Return the working tree that owns *directory* as a submodule.
+
+    Returns ``None`` for a repository that stands on its own. The git
+    directory layout answers for submodules initialized by git, and the
+    ``.gitmodules`` of the ancestors answers for a submodule the user cloned
+    by hand, so *rootDir* and a shared *submoduleCache* keep the check free of
+    git processes. Only a caller without a working copy asks git.
+    """
+    gitDir = _gitDirOfWorktreeFile(directory)
+    if gitDir:
+        if _isSubmoduleGitDir(gitDir):
+            superproject = _superprojectOfGitDir(gitDir)
+            if superproject:
+                return superproject
+        else:
+            segments = _pathSegments(gitDir)
+            if ".git" in segments and "worktrees" in segments:
+                # a linked worktree is an independent repository
+                return None
+
+    if not Git.isRepoRoot(directory):
+        return None
+
+    if rootDir is not None and submoduleCache is not None:
+        # a superproject of a directory below the working copy is inside the
+        # working copy itself, so the ancestor walk covers every case
+        return _declaredSubmoduleSuperproject(directory, rootDir,
+                                              submoduleCache)
+
+    data = Git.checkOutput(
+        ["rev-parse", "--show-superproject-working-tree"], text=True,
+        repoDir=directory)
+    data = (data or "").strip()
+    if data:
+        return os.path.abspath(data)
+    return None
 
 
 def buildUpdateUnits(rootDir, repoPaths):
@@ -223,7 +315,10 @@ def buildUpdateUnits(rootDir, repoPaths):
     working copy (see ``ApplicationBase.submodules``): ``"."`` for *rootDir*
     itself and repo-relative paths for the repositories below it. Submodule
     working trees are dropped - their superproject records the commit they
-    have to be on - and so are repositories nested below such a working tree.
+    have to be on - and repositories nested below such a working tree are
+    dropped with it. Discovery walks a limited depth, so a superproject can be
+    missing from *repoPaths*; it is added back so the pull still runs on the
+    repository that owns the submodule.
     """
     rootDir = os.path.abspath(rootDir)
 
@@ -251,15 +346,34 @@ def buildUpdateUnits(rootDir, repoPaths):
         candidates.append(UpdateUnit(relativePath, absolutePath,
                                      hasSubmodules(absolutePath)))
 
-    candidates.sort(key=lambda unit: unit.relativePath.lower())
-    # the opened repository always comes first
-    candidates.sort(key=lambda unit: not unit.isTopLevel)
-
+    submoduleCache = {}
+    known = set()
     units = []
-    for unit in candidates:
-        if not unit.isTopLevel and isSubmoduleOfUnit(unit, candidates):
+    queue = list(candidates)
+    while queue:
+        unit = queue.pop(0)
+        key = os.path.normcase(unit.absolutePath)
+        if key in known:
             continue
+        known.add(key)
+
+        if not unit.isTopLevel:
+            superproject = superprojectOf(unit.absolutePath, rootDir,
+                                          submoduleCache)
+            if superproject and _isInWorkingCopy(superproject, rootDir):
+                superKey = os.path.normcase(superproject)
+                if superKey not in known:
+                    relativePath = os.path.relpath(
+                        superproject, rootDir).replace("\\", "/")
+                    queue.append(UpdateUnit(relativePath, superproject,
+                                            hasSubmodules(superproject)))
+                continue
+
         units.append(unit)
+
+    units.sort(key=lambda unit: unit.relativePath.lower())
+    # the opened repository always comes first
+    units.sort(key=lambda unit: not unit.isTopLevel)
     return units
 
 
