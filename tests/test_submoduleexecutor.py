@@ -157,6 +157,30 @@ class TestSubmoduleExecutor(TestBase):
             self.wait(1000, executor.isRunning)
             mock.assert_any_call(None, "Hello, World!")
 
+    def testCancelAndWaitLeavesNoRunningThread(self):
+        """cancelAndWait() must not leave a thread behind.
+
+        It is the variant for a caller without an ApplicationBase to hand a
+        thread over to: the thread has to be gone before the caller (and the
+        executor) may be destroyed.
+        """
+        executor = SubmoduleExecutor()
+        spyStarted = QSignalSpy(executor.started)
+        executor.submit([".", "..", "."], self._shortAction)
+        self.wait(1000, lambda: spyStarted.count() == 0)
+        threads = list(executor._threads)
+        self.assertTrue(threads)
+
+        executor.cancelAndWait()
+
+        self.assertEqual(executor._threads, [])
+        self.assertIsNone(executor._thread)
+        for thread in threads:
+            self.assertFalse(thread.isRunning())
+
+    def _shortAction(self, submodule, data, cancelEvent: CancelEvent):
+        time.sleep(0.2)
+
     def testMultiProcess(self):
         executor = SubmoduleExecutor()
         dummy = Dummy()

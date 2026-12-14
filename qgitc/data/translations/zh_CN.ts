@@ -3965,143 +3965,148 @@ imgdiff &quot;$BASE&quot; &quot;$LOCAL&quot; &quot;$REMOTE&quot; -o &quot;$MERGE
 <context>
     <name>PushReposDialog</name>
     <message>
-        <location filename="../../pushreposdialog.py" line="60"/>
+        <location filename="../../pushreposdialog.py" line="79"/>
         <source>Push Repositories</source>
         <translation>推送仓库</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="78"/>
+        <location filename="../../pushreposdialog.py" line="97"/>
         <source>pushed</source>
         <translation>已推送</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="80"/>
+        <location filename="../../pushreposdialog.py" line="99"/>
         <source>up to date</source>
         <translation>已是最新</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="82"/>
+        <location filename="../../pushreposdialog.py" line="101"/>
         <source>updated and pushed</source>
         <translation>已更新并推送</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="84"/>
-        <location filename="../../pushreposdialog.py" line="110"/>
+        <location filename="../../pushreposdialog.py" line="103"/>
+        <location filename="../../pushreposdialog.py" line="129"/>
         <source>commits to push</source>
         <translation>有提交待推送</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="86"/>
+        <location filename="../../pushreposdialog.py" line="105"/>
         <source>nothing to push</source>
         <translation>不需要推送</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="88"/>
+        <location filename="../../pushreposdialog.py" line="107"/>
         <source>no remote</source>
         <translation>无远程</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="90"/>
+        <location filename="../../pushreposdialog.py" line="109"/>
         <source>detached HEAD</source>
         <translation>分离头指针</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="92"/>
+        <location filename="../../pushreposdialog.py" line="111"/>
         <source>failed</source>
         <translation>失败</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="94"/>
+        <location filename="../../pushreposdialog.py" line="113"/>
         <source>pushing...</source>
         <translation>正在推送...</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="96"/>
+        <location filename="../../pushreposdialog.py" line="115"/>
         <source>aborted</source>
         <translation>已终止</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="97"/>
+        <location filename="../../pushreposdialog.py" line="116"/>
         <source>pending</source>
         <translation>等待中</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="112"/>
+        <location filename="../../pushreposdialog.py" line="131"/>
         <source>%d commits to push</source>
         <translation>%d 个提交待推送</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="123"/>
+        <location filename="../../pushreposdialog.py" line="142"/>
         <source>Update the repository (rebase + autostash) and push again when a push is rejected</source>
         <translation>推送被拒绝时更新仓库（rebase 并自动暂存本地更改）后重试</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="132"/>
+        <location filename="../../pushreposdialog.py" line="151"/>
         <source>Push</source>
         <translation>推送</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="163"/>
+        <location filename="../../pushreposdialog.py" line="293"/>
+        <source>Checking repositories...</source>
+        <translation>正在检查仓库...</translation>
+    </message>
+    <message>
+        <location filename="../../pushreposdialog.py" line="298"/>
         <source>%d repositories have commits to push, press Push to start.</source>
         <translation>有 %d 个仓库需要推送，点击「推送」开始。</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="166"/>
+        <location filename="../../pushreposdialog.py" line="301"/>
         <source>1 repository has commits to push, press Push to start.</source>
         <translation>有 1 个仓库需要推送，点击「推送」开始。</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="182"/>
+        <location filename="../../pushreposdialog.py" line="313"/>
         <source>Nothing to push.</source>
         <translation>没有需要推送的仓库。</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="173"/>
+        <location filename="../../pushreposdialog.py" line="304"/>
         <source>Abort</source>
         <translation>终止</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="176"/>
+        <location filename="../../pushreposdialog.py" line="307"/>
         <source>Aborting...</source>
         <translation>正在终止...</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="179"/>
+        <location filename="../../pushreposdialog.py" line="310"/>
         <source>Scanning repositories...</source>
         <translation>正在扫描仓库...</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="186"/>
+        <location filename="../../pushreposdialog.py" line="317"/>
         <source>Pushing %d repositories...</source>
         <translation>正在推送 %d 个仓库...</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="187"/>
+        <location filename="../../pushreposdialog.py" line="318"/>
         <source>Pushing...</source>
         <translation>正在推送...</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="190"/>
+        <location filename="../../pushreposdialog.py" line="321"/>
         <source>Pushed %d of %d repositories</source>
         <translation>已推送 %d/%d 个仓库</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="193"/>
+        <location filename="../../pushreposdialog.py" line="324"/>
         <source>Finished: %d pushed, %d failed.</source>
         <translation>完成：%d 个已推送，%d 个失败。</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="196"/>
+        <location filename="../../pushreposdialog.py" line="327"/>
         <source>Aborted: %d pushed, %d failed.</source>
         <translation>已终止：%d 个已推送，%d 个失败。</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="202"/>
+        <location filename="../../pushreposdialog.py" line="333"/>
         <source>Finished: %d pushed, %d already up to date.</source>
         <translation>完成：%d 个已推送，%d 个无需推送。</translation>
     </message>
     <message>
-        <location filename="../../pushreposdialog.py" line="204"/>
+        <location filename="../../pushreposdialog.py" line="335"/>
         <source>Finished: %d repositories pushed.</source>
         <translation>完成：已推送 %d 个仓库。</translation>
     </message>

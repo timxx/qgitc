@@ -2,11 +2,13 @@
 
 import contextlib
 import os
+import threading
 import unittest
 from unittest import mock
 
 from PySide6.QtCore import QObject, Signal
 
+from qgitc import repopush
 from qgitc.applicationbase import ApplicationBase
 from qgitc.gitutils import Git
 from qgitc.mainwindow import MainWindow
@@ -372,6 +374,17 @@ class TestPushReposDialog(TestBase):
 
     TEST_TIMEOUT_SECONDS = 120
 
+    def _waitForScan(self, dialog, timeout=60000):
+        """Wait for the background inspection of the repositories.
+
+        The dialog classifies every repository in a worker thread so the
+        window stays responsive, so its statuses are not ready right after the
+        constructor returned.
+        """
+        self.wait(timeout, lambda: dialog._pushableCount is None)
+        self.assertTrue(dialog._pushableCount is not None,
+                        "the repository scan did not finish")
+
     def testDoesNotPushBeforeTheActionIsConfirmed(self):
         with TemporaryDirectory() as tempDir:
             origin, _seeder = _seedOrigin(tempDir, "root")
@@ -382,12 +395,44 @@ class TestPushReposDialog(TestBase):
             with _fakeApplication(["."], rootDir=root):
                 dialog = PushReposDialog(True)
                 dialog.show()
+                self._waitForScan(dialog)
                 self.assertFalse(dialog._finished)
                 # the dialog lists the pending commit instead of pushing
                 self.assertEqual(dialog._statuses[0], PUSH_STATUS_NEEDS_PUSH)
                 self.assertTrue(dialog._pushButton.isEnabled())
                 dialog.close()
                 self.assertEqual(_remoteHead(origin), remoteHead)
+
+    def testInspectsTheRepositoriesOffTheGuiThread(self):
+        # The scan runs a few git processes per repository. It used to run on
+        # the GUI thread, which froze the dialog for seconds with a dozen
+        # repositories - the multi-repository push looked hung.
+        with TemporaryDirectory() as tempDir:
+            origin, _seeder = _seedOrigin(tempDir, "root")
+            root = _clone(origin, os.path.join(tempDir, "root-clone"), tempDir)
+            _commitFile(root, "a.txt")
+
+            threads = []
+            realInspect = repopush.inspectPushUnit
+
+            def recordingInspect(unit):
+                threads.append(threading.current_thread())
+                return realInspect(unit)
+
+            with _fakeApplication(["."], rootDir=root):
+                with mock.patch("qgitc.pushreposdialog.inspectPushUnit",
+                                recordingInspect):
+                    dialog = PushReposDialog(True)
+                    dialog.show()
+                    # the window stays usable while the scan runs
+                    self.assertFalse(dialog._pushButton.isEnabled())
+                    self.assertEqual(dialog._statusLabel.text(),
+                                     dialog._checkingText())
+                    self._waitForScan(dialog)
+                    dialog.close()
+
+            self.assertTrue(threads, "the repositories were never inspected")
+            self.assertNotIn(threading.main_thread(), threads)
 
     def testListsRepositoriesWithoutCommitsToPush(self):
         with TemporaryDirectory() as tempDir:
@@ -403,6 +448,7 @@ class TestPushReposDialog(TestBase):
             with _fakeApplication([".", "sub-clone"], rootDir=root):
                 dialog = PushReposDialog(True)
                 dialog.show()
+                self._waitForScan(dialog)
                 self.assertEqual(dialog._statuses[0], PUSH_STATUS_NEEDS_PUSH)
                 self.assertEqual(dialog._statuses[1], PUSH_STATUS_NO_NEED)
                 self.assertIn("1", dialog._statusLabel.text())
@@ -421,6 +467,7 @@ class TestPushReposDialog(TestBase):
             with _fakeApplication(["."], rootDir=root):
                 dialog = PushReposDialog(True)
                 dialog.show()
+                self._waitForScan(dialog)
                 self.assertEqual(dialog._statuses[0], PUSH_STATUS_NO_NEED)
                 self.assertFalse(dialog._pushButton.isEnabled())
                 self.assertIn("Nothing to push", dialog._statusLabel.text())
@@ -499,6 +546,7 @@ class TestPushReposDialog(TestBase):
             with _fakeApplication(["."], rootDir=root):
                 dialog = PushReposDialog(True, True)
                 dialog.show()
+                self._waitForScan(dialog)
                 self.assertEqual(dialog._statuses[0], PUSH_STATUS_NO_NEED)
                 self.assertFalse(dialog._pushButton.isEnabled())
                 self.assertFalse(dialog._finished)

@@ -210,6 +210,29 @@ class SubmoduleExecutor(QObject):
     def isRunning(self):
         return self._thread is not None and self._thread.isRunning()
 
+    def cancelAndWait(self, waitTime=3000):
+        """Cancel the action and wait for its workers to stop.
+
+        :meth:`cancel` with ``force=True`` hands a thread that does not stop
+        over to :class:`ApplicationBase`, which owns it after the caller may
+        already be gone. A caller that has no application to hand the thread
+        to (tests, a discarded dialog in a plain ``QApplication``) needs the
+        threads gone before it is destroyed, so this waits for them instead.
+
+        The workers stop between two submodules, so the wait is bounded by the
+        git process the interrupted action is currently running. The
+        finished() connections are left alone: the threads are dropped from
+        :attr:`_threads` here, which makes a late delivery a no-op, and
+        disconnecting a connection that is already gone only warns.
+        """
+        self.cancel()
+        threads = self._threads
+        self._threads = []
+        for thread in threads:
+            if thread.isRunning() and not thread.wait(waitTime):
+                logger.warning(
+                    "submodule thread did not stop within %d ms", waitTime)
+
     def onFinished(self):
         # cancel() detaches a thread that already exited but whose queued
         # finished() is still pending. If a new thread was submitted in the
