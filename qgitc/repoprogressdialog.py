@@ -14,7 +14,13 @@ import threading
 from typing import Callable, List, Optional
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QFontDatabase
+from PySide6.QtGui import (
+    QFontDatabase,
+    QTextBlock,
+    QTextCharFormat,
+    QTextCursor,
+    QTextFormat,
+)
 from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
@@ -23,6 +29,7 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QPlainTextEdit,
     QProgressBar,
+    QTextEdit,
     QVBoxLayout,
 )
 
@@ -182,6 +189,10 @@ class RepoProgressDialog(QDialog):
 
         self._unitList = QListWidget(self)
         self._unitList.setMinimumHeight(110)
+        self._unitList.currentRowChanged.connect(self._onUnitRowChanged)
+        # currentRowChanged does not fire when the user clicks the row that is
+        # already current, so re-clicking a repository needs its own signal
+        self._unitList.itemClicked.connect(self._onUnitItemClicked)
         layout.addWidget(self._unitList, 1)
 
         self._logView = QPlainTextEdit(self)
@@ -208,6 +219,8 @@ class RepoProgressDialog(QDialog):
         self._unitList.clear()
         self._items = []
         self._statuses = {}
+        self._lastOutputIndex = -1
+        self._unitsWithOutput = set()
 
         total = len(self._units)
         for index in range(total):
@@ -415,20 +428,145 @@ class RepoProgressDialog(QDialog):
         if index != self._lastOutputIndex:
             prefix = "[%s] " % self._unitName(index)
             self._lastOutputIndex = index
-        self._logView.appendPlainText(prefix + ("\n" + prefix).join(lines))
-        scrollBar = self._logView.verticalScrollBar()
-        scrollBar.setValue(scrollBar.maximum())
+        self._appendLogText(prefix + ("\n" + prefix).join(lines), index)
 
     def _onUnitStatusChanged(self, index: int, status: str, message: str):
         self._setStatus(index, status, message)
-        if status != self._failedStatus or not message:
+        if status != self._failedStatus:
             return
-        if index in self._unitsWithOutput:
-            # the log already holds git's own report, the summary belongs to
-            # the row tooltip only
+        if message and index not in self._unitsWithOutput:
+            # a unit that failed before printing anything has no output to
+            # paint red, so surface git's own failure message instead
+            self._appendLogText(
+                "[%s] %s" % (self._unitName(index), message), index)
+        self._colorUnitOutput(index)
+
+    def _appendLogText(self, text: str, index: int):
+        """Append *text* to the log and tag its blocks with *index*.
+
+        The tag is a block user state, so clicking a repository in the list
+        can find its output again without searching the visible prefixes:
+        consecutive output of one repository only prefixes its first chunk.
+        """
+        scrollBar = self._logView.verticalScrollBar()
+        # keep a position the user scrolled to; only follow the tail while the
+        # view is already at the bottom
+        followTail = scrollBar.value() >= scrollBar.maximum()
+
+        # Insert through a document cursor with an explicit format instead of
+        # appendPlainText: appending inherits the character format under the
+        # widget cursor, so once a failed unit has been located (and painted
+        # red) every later line would be red as well.
+        document = self._logView.document()
+        cursor = QTextCursor(document)
+        cursor.movePosition(QTextCursor.End)
+        cursor.beginEditBlock()
+        if not document.isEmpty():
+            cursor.insertBlock()
+        cursor.insertText(text, QTextCharFormat())
+        cursor.endEditBlock()
+
+        block = self._logView.document().lastBlock()
+        for _ in range(text.count("\n") + 1):
+            if not block.isValid():
+                break
+            block.setUserState(index + 1)
+            block = block.previous()
+
+        if followTail:
+            scrollBar.setValue(scrollBar.maximum())
+
+    def _unitOutputBlocks(self, index: int):
+        """Yield every log block that holds output of the unit at *index*."""
+        state = index + 1
+        block = self._logView.document().begin()
+        while block.isValid():
+            if block.userState() == state:
+                yield block
+            block = block.next()
+
+    def _findUnitOutputBlock(self, index: int):
+        for block in self._unitOutputBlocks(index):
+            return block
+        return None
+
+    def _onUnitRowChanged(self, row: int):
+        if row < 0:
             return
-        self._logView.appendPlainText(
-            "[%s] %s" % (self._unitName(index), message))
+        self._scrollLogToUnit(row)
+
+    def _onUnitItemClicked(self, item: QListWidgetItem):
+        row = self._unitList.row(item)
+        if row < 0:
+            return
+        self._scrollLogToUnit(row)
+
+    def _scrollLogToUnit(self, index: int):
+        """Move the log view to the first line the unit at *index* wrote.
+
+        The view is positioned explicitly instead of relying on
+        ``ensureCursorVisible`` alone: that only scrolls the minimal amount,
+        so a line that already is on screen does not move at all, which made
+        clicking a repository look like it did nothing.  The located line is
+        also marked with a background so it stays findable when the view
+        cannot scroll (the line already is at the top or the log ends right
+        there).  The marker only paints the background, so a failed line keeps
+        its error color.
+        """
+        block = self._findUnitOutputBlock(index)
+        if block is None:
+            # the unit has not written anything yet; drop a marker left by the
+            # previously located repository instead of pointing at its output
+            self._logView.setExtraSelections([])
+            return
+        blockCursor = QTextCursor(block)
+        self._logView.setTextCursor(blockCursor)
+        self._logView.ensureCursorVisible()
+        # scrolling the rest of the way up makes the located line the first
+        # visible one; the scroll bar counts visual lines (wrapped lines count
+        # more than once), so the remaining distance is measured in line
+        # heights instead of block numbers
+        lineHeight = self._logView.fontMetrics().lineSpacing()
+        if lineHeight <= 0:
+            return
+        steps = int(self._logView.cursorRect(blockCursor).top() // lineHeight)
+        if steps > 0:
+            bar = self._logView.verticalScrollBar()
+            bar.setValue(bar.value() + steps)
+        self._markUnitOutput(block)
+
+    def _markUnitOutput(self, block: QTextBlock):
+        """Paint a full-width background under the located output line."""
+        app = ApplicationBase.instance()
+        if not app:
+            return
+        color = app.colorSchema().HighlightLineBg
+        if not color.isValid():
+            return
+
+        selection = QTextEdit.ExtraSelection()
+        selection.format.setBackground(color)
+        selection.format.setProperty(QTextFormat.FullWidthSelection, True)
+        cursor = QTextCursor(block)
+        cursor.clearSelection()
+        selection.cursor = cursor
+        self._logView.setExtraSelections([selection])
+
+    def _colorUnitOutput(self, index: int):
+        """Paint the whole output of a failed unit in the error color."""
+        app = ApplicationBase.instance()
+        if not app:
+            return
+        color = app.colorSchema().ConflictFg
+        if not color.isValid():
+            return
+
+        fmt = QTextCharFormat()
+        fmt.setForeground(color)
+        for block in self._unitOutputBlocks(index):
+            cursor = QTextCursor(block)
+            cursor.select(QTextCursor.BlockUnderCursor)
+            cursor.mergeCharFormat(fmt)
 
     def _onProgressChanged(self, doneCount: int, total: int):
         self._progressBar.setRange(0, max(1, total))
