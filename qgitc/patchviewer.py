@@ -201,6 +201,9 @@ class PatchViewer(SourceViewer):
     fileSectionAdded = Signal(str, int, int)
     # Ctrl+D toggles the pixel difference overlay of the image previews.
     imageDiffToggleRequested = Signal()
+    # Emitted when an image preview is actually painted, so a preview is read
+    # only after it has come into view.
+    imageLineShown = Signal(object)
 
     def __init__(self, parent=None):
         super().__init__(parent)

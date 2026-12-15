@@ -7,10 +7,12 @@ from PySide6.QtGui import QColor, QImage, QKeyEvent
 from PySide6.QtTest import QTest
 
 from qgitc.common import Commit
+from qgitc.difffetcher import DiffFetcher
 from qgitc.diffutils import DiffType
 from qgitc.diffview import DiffView
 from qgitc.gitutils import Git
 from qgitc.imagediff import (
+    ImageDiffController,
     ImageDiffLine,
     ImagePair,
     ImageRequest,
@@ -324,6 +326,55 @@ class ImageDiffTest(TestBase):
         self.assertIsNotNone(hover)
         self.assertIn("20×10", hover[0])
 
+    def test_only_visible_image_line_starts_loading(self):
+        viewer = PatchViewer()
+        viewer.resize(600, 160)
+        fetcher = DiffFetcher()
+        ImageDiffController(viewer, fetcher, viewer)
+
+        names = ["image%02d.png" % i for i in range(8)]
+        items = []
+        for i, name in enumerate(names):
+            _makeImage(os.path.join(self.gitDir.name, name),
+                       QColor(i, 0, 0))
+            fetcher.fileStarted.emit(name, None, self.gitDir.name, ".")
+            items.extend([
+                (DiffType.File, name.encode()),
+                (DiffType.FileInfo, b"new file mode 100644"),
+                (DiffType.FileInfo,
+                 ("Binary files /dev/null and b/%s differ" % name).encode()),
+                (DiffType.Diff, b""),
+            ])
+        viewer.beginReading()
+        viewer.appendLines(items)
+        viewer.endReading()
+        viewer.show()
+        self.processEvents()
+
+        def imageLines():
+            return [tl for tl in viewer._textLines.values()
+                    if isinstance(tl, ImageDiffLine)]
+
+        self.wait(10000, lambda: len(imageLines()) < len(names))
+        imageLines = imageLines()
+        self.assertEqual(len(names), len(imageLines))
+        first = imageLines[0]
+        last = imageLines[-1]
+
+        self.wait(10000, lambda: first._loading)
+        self.assertFalse(first._loading)
+        self.assertIsNotNone(first._newImage)
+        self.assertTrue(last._loading)
+        # The off-screen preview must stay unloaded, not merely lose a race.
+        self.wait(200, lambda: last._loading)
+        self.assertTrue(last._loading)
+
+        viewer.verticalScrollBar().setValue(viewer.lineTop(last.lineNo()))
+        viewer.viewport().repaint()
+        self.wait(10000, lambda: last._loading)
+        self.assertFalse(last._loading)
+        self.assertIsNotNone(last._newImage)
+
     def test_context_menu_offers_image_diff_toggle(self):
         viewer = PatchViewer()
         # the menu is built lazily on first use
@@ -373,6 +424,8 @@ class ImageDiffViewTest(TestBase):
     def _showCommit(self, commit):
         view = DiffView()
         view.setBranchDir(self.gitDir.name)
+        view.show()
+        self.processEvents()
         done = []
         view.endFetch.connect(lambda: done.append(1))
         view._doShowCommit(commit)
@@ -448,6 +501,8 @@ class ImageDiffViewTest(TestBase):
 
         view = DiffView()
         view.setBranchDir(self.gitDir.name)
+        view.show()
+        self.processEvents()
         done = []
         view.endFetch.connect(lambda: done.append(1))
         try:

@@ -329,6 +329,7 @@ class ImageDiffLine(TextLine):
         self._newError = ""
         self._pairError = ""
         self._loading = True
+        self._loadRequested = False
         self._showDifference = False
         self._diffKey = None
         self._diffOverlay: Optional[QImage] = None
@@ -503,6 +504,10 @@ class ImageDiffLine(TextLine):
     # -- painting ----------------------------------------------------------
 
     def draw(self, painter: QPainter, pos, selections=[], clip=QRectF()):
+        if self._loading and not self._loadRequested:
+            self._loadRequested = True
+            self._viewer.imageLineShown.emit(self)
+
         layout = self._previewLayout()
         palette = self._viewer.palette()
         textColor = palette.color(QPalette.ColorRole.Text)
@@ -581,9 +586,11 @@ class ImageDiffController(QObject):
     """Turns binary file sections of a PatchViewer into image previews.
 
     The viewer announces every finished file section; the controller replaces
-    its binary footer with an ImageDiffLine and loads the two sides in the
-    background pool. One controller owns the previews of one viewer/fetcher
-    pair, so windows that embed a PatchViewer only have to create it.
+    its binary footer with an ImageDiffLine. A preview's two sides are loaded
+    in the background pool when the line is first painted, so images that
+    never come into view are not read. One controller owns the previews of one
+    viewer/fetcher pair, so windows that embed a PatchViewer only have to
+    create it.
     """
 
     def __init__(self, viewer, fetcher, parent=None):
@@ -591,6 +598,7 @@ class ImageDiffController(QObject):
         self._viewer = viewer
         self._fetcher = fetcher
         self._lines = []
+        self._pending = {}
         self._loads = {}
         self._token = 0
         self._showDifference = False
@@ -603,11 +611,13 @@ class ImageDiffController(QObject):
 
         viewer.fileSectionAdded.connect(self._onSectionAdded)
         viewer.imageDiffToggleRequested.connect(self.toggleDifference)
+        viewer.imageLineShown.connect(self._onImageLineShown)
         viewer.cleared.connect(self.clear)
         fetcher.fileStarted.connect(self._onFileStarted)
 
     def clear(self):
         self._lines.clear()
+        self._pending.clear()
         self._loads.clear()
         self._sections.clear()
         self._showDifference = False
@@ -643,6 +653,12 @@ class ImageDiffController(QObject):
         self._lines.append(line)
         self._viewer.registerImageLine(line)
 
+        self._pending[line] = request
+
+    def _onImageLineShown(self, line):
+        request = self._pending.pop(line, None)
+        if request is None:
+            return
         self._token += 1
         token = self._token
         self._loads[token] = line
