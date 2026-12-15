@@ -405,6 +405,26 @@ def pullArgs(strategy: int, autostashSupported: bool = True):
     return prefix + args
 
 
+def pullCommandArgs(rebase=None, autostash=None):
+    """Return git arguments for the native pull options of the command line.
+
+    The command line mirrors ``git pull`` itself: an option that was not
+    given is left out, so the repository's git configuration decides. That
+    differs from :func:`pullArgs`, whose strategies describe the explicit
+    choices of the GUI dialog.
+    """
+    args = ["pull", "--progress"]
+    if rebase is True:
+        args.append("--rebase")
+    elif rebase is False:
+        args.append("--no-rebase")
+    if autostash is True:
+        args.append("--autostash")
+    elif autostash is False:
+        args.append("--no-autostash")
+    return args
+
+
 def supportsPullAutostash() -> bool:
     """Return whether ``git pull`` accepts ``--autostash``.
 
@@ -547,12 +567,16 @@ def abortOperation(repoDir, operation) -> bool:
 
 
 def updateUnit(unit: UpdateUnit, strategy: int, isCancelled=None,
-               onOutput=None, autostashSupported=None):
+               onOutput=None, autostashSupported=None, pullCommand=None):
     """Pull one unit, returning ``(status, message)``.
 
     Raises :class:`UpdateCancelled` when the caller aborts. A conflict caused
     by this pull is aborted before returning, so the working copy is left in
     the state it had before the update.
+
+    *pullCommand* overrides the command built from *strategy*; the command
+    line passes its native pull options through it (see
+    :func:`pullCommandArgs`).
     """
     upToDate = True
     code, output = 0, ""
@@ -560,12 +584,13 @@ def updateUnit(unit: UpdateUnit, strategy: int, isCancelled=None,
         unit.hasRemote = hasRemote(unit.absolutePath)
     if unit.hasRemote:
         operationBefore = inProgressOperation(unit.absolutePath)
-        if autostashSupported is None:
-            autostashSupported = supportsPullAutostash()
+        if pullCommand is None:
+            if autostashSupported is None:
+                autostashSupported = supportsPullAutostash()
+            pullCommand = pullArgs(strategy, autostashSupported)
 
         code, output = runGitStreaming(
-            unit.absolutePath, pullArgs(strategy, autostashSupported),
-            isCancelled, onOutput)
+            unit.absolutePath, pullCommand, isCancelled, onOutput)
         if code != 0:
             message = summarizeError(output, code)
             if operationBefore is None and hasConflictOutput(output):

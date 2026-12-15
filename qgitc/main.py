@@ -116,7 +116,50 @@ def _setup_argument(prog):
 
     setup_shell_args(subparsers)
 
+    pull_parser = subparsers.add_parser(
+        "pull",
+        help="Pull all repositories of the current working copy.")
+    pullRebaseGroup = pull_parser.add_mutually_exclusive_group()
+    pullRebaseGroup.add_argument(
+        "-r", "--rebase", dest="rebase", action="store_true", default=None,
+        help="Rebase the current branch on top of the upstream branch "
+             "after fetching.")
+    pullRebaseGroup.add_argument(
+        "--no-rebase", dest="rebase", action="store_false",
+        help="Merge the upstream branch into the current branch.")
+    pullAutostashGroup = pull_parser.add_mutually_exclusive_group()
+    pullAutostashGroup.add_argument(
+        "--autostash", dest="autostash", action="store_true", default=None,
+        help="Create a temporary stash before the operation, and apply it "
+             "afterwards.")
+    pullAutostashGroup.add_argument(
+        "--no-autostash", dest="autostash", action="store_false",
+        help="Do not create a temporary stash.")
+    pull_parser.set_defaults(func=_do_pull)
+
+    push_parser = subparsers.add_parser(
+        "push",
+        help="Push all repositories of the current working copy.")
+    push_parser.add_argument(
+        "--auto-update", dest="autoUpdate", action="store_true", default=True,
+        help="When a push is rejected, update the repository with "
+             "pull --rebase --autostash and push again (default).")
+    push_parser.add_argument(
+        "--no-auto-update", dest="autoUpdate", action="store_false",
+        help="Do not update the repository when a push is rejected.")
+    push_parser.set_defaults(func=_do_push)
+
     return parser.parse_args()
+
+
+def _do_pull(args):
+    from qgitc.repocli import runPullCommand
+    return runPullCommand(args)
+
+
+def _do_push(args):
+    from qgitc.repocli import runPushCommand
+    return runPushCommand(args)
 
 
 def _move_center(window):
