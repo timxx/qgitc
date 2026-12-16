@@ -177,13 +177,16 @@ def _setup_logging():
     rootLogger = logging.getLogger()
     rootLogger.setLevel(ApplicationBase.instance().settings().logLevel())
 
-    handler = logging.handlers.RotatingFileHandler(
-        logFile, maxBytes=1 * 1024 * 1024, backupCount=3, encoding="utf-8")
-    rootLogger.addHandler(handler)
+    try:
+        handler = logging.handlers.RotatingFileHandler(
+            logFile, maxBytes=1 * 1024 * 1024, backupCount=3, encoding="utf-8")
+        rootLogger.addHandler(handler)
 
-    formatter = logging.Formatter(
-        "[%(levelname)s][%(asctime)s]%(filename)s:%(lineno)d - %(message)s")
-    handler.setFormatter(formatter)
+        formatter = logging.Formatter(
+            "[%(levelname)s][%(asctime)s]%(filename)s:%(lineno)d - %(message)s")
+        handler.setFormatter(formatter)
+    except:
+        pass
 
 
 def _log_bad_timer_frame():
