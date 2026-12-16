@@ -309,65 +309,65 @@ This action cannot be undone.</source>
 <context>
     <name>AiCommit</name>
     <message>
-        <location filename="../../main.py" line="296"/>
+        <location filename="../../main.py" line="342"/>
         <source>Not in a git repository</source>
         <translation>不在 git 仓库中</translation>
     </message>
     <message>
-        <location filename="../../main.py" line="299"/>
+        <location filename="../../main.py" line="345"/>
         <source>Collecting staged files...</source>
         <translation>正在收集已暂存的文件…</translation>
     </message>
     <message>
-        <location filename="../../main.py" line="302"/>
+        <location filename="../../main.py" line="348"/>
         <source>No changes detected</source>
         <translation>未检测到改动</translation>
     </message>
     <message>
-        <location filename="../../main.py" line="317"/>
+        <location filename="../../main.py" line="363"/>
         <source>No staged files found. Please stage your changes first.</source>
         <translation>未找到已暂存的文件。请先暂存您的更改。</translation>
     </message>
     <message>
-        <location filename="../../main.py" line="321"/>
+        <location filename="../../main.py" line="367"/>
         <source>Found {0} staged file(s):</source>
         <translation>找到 {0} 个已暂存的文件：</translation>
     </message>
     <message>
-        <location filename="../../main.py" line="328"/>
+        <location filename="../../main.py" line="374"/>
         <source>
 Generating commit message using AI...</source>
         <translation>
 正在使用 AI 生成提交信息…</translation>
     </message>
     <message>
-        <location filename="../../main.py" line="354"/>
+        <location filename="../../main.py" line="400"/>
         <source>Working...</source>
         <translation>正在生成…</translation>
     </message>
     <message>
-        <location filename="../../main.py" line="374"/>
+        <location filename="../../main.py" line="420"/>
         <source>
 Error: {0}</source>
         <translation>
 错误: {0}</translation>
     </message>
     <message>
-        <location filename="../../main.py" line="379"/>
+        <location filename="../../main.py" line="425"/>
         <source>
 No commit message generated</source>
         <translation>
 未生成提交信息</translation>
     </message>
     <message>
-        <location filename="../../main.py" line="397"/>
+        <location filename="../../main.py" line="443"/>
         <source>
 Commit successful!</source>
         <translation>
 提交成功！</translation>
     </message>
     <message>
-        <location filename="../../main.py" line="401"/>
+        <location filename="../../main.py" line="447"/>
         <source>
 Commit cancelled or failed</source>
         <translation>
@@ -1901,49 +1901,62 @@ To avoid interrupting it, you can run the review in the standalone window instea
     </message>
 </context>
 <context>
+    <name>ImageDiffController</name>
+    <message>
+        <location filename="../../imagediff.py" line="949"/>
+        <source>Image preview</source>
+        <translation>图片预览</translation>
+    </message>
+    <message>
+        <location filename="../../imagediff.py" line="950"/>
+        <source>Cannot load the original image</source>
+        <translation>无法加载原图</translation>
+    </message>
+</context>
+<context>
     <name>ImageDiffLine</name>
     <message>
-        <location filename="../../imagediff.py" line="406"/>
+        <location filename="../../imagediff.py" line="575"/>
         <source>Old</source>
         <translation>旧</translation>
     </message>
     <message>
-        <location filename="../../imagediff.py" line="406"/>
+        <location filename="../../imagediff.py" line="575"/>
         <source>New</source>
         <translation>新</translation>
     </message>
     <message>
-        <location filename="../../imagediff.py" line="412"/>
+        <location filename="../../imagediff.py" line="568"/>
         <source>sizes differ</source>
         <translation>尺寸不同</translation>
     </message>
     <message>
-        <location filename="../../imagediff.py" line="417"/>
+        <location filename="../../imagediff.py" line="582"/>
         <source>Image too large</source>
         <translation>图片过大</translation>
     </message>
     <message>
-        <location filename="../../imagediff.py" line="419"/>
+        <location filename="../../imagediff.py" line="584"/>
         <source>Cannot decode image</source>
         <translation>无法解码图片</translation>
     </message>
     <message>
-        <location filename="../../imagediff.py" line="421"/>
+        <location filename="../../imagediff.py" line="586"/>
         <source>Cannot read image</source>
         <translation>无法读取图片</translation>
     </message>
     <message>
-        <location filename="../../imagediff.py" line="423"/>
+        <location filename="../../imagediff.py" line="588"/>
         <source>Image not found</source>
         <translation>找不到图片</translation>
     </message>
     <message>
-        <location filename="../../imagediff.py" line="424"/>
+        <location filename="../../imagediff.py" line="589"/>
         <source>No image</source>
         <translation>无图片</translation>
     </message>
     <message>
-        <location filename="../../imagediff.py" line="539"/>
+        <location filename="../../imagediff.py" line="720"/>
         <source>Loading...</source>
         <translation>正在加载...</translation>
     </message>
@@ -3062,17 +3075,17 @@ Please configure a merge tool in:
 <context>
     <name>PatchViewer</name>
     <message>
-        <location filename="../../patchviewer.py" line="435"/>
+        <location filename="../../patchviewer.py" line="440"/>
         <source>Copy Plain &amp;Text</source>
         <translation>复制纯文本(&amp;T)</translation>
     </message>
     <message>
-        <location filename="../../patchviewer.py" line="445"/>
+        <location filename="../../patchviewer.py" line="450"/>
         <source>&amp;Open commit in browser</source>
         <translation>在浏览器查看此记录(&amp;O)</translation>
     </message>
     <message>
-        <location filename="../../patchviewer.py" line="449"/>
+        <location filename="../../patchviewer.py" line="454"/>
         <source>Show image &amp;differences</source>
         <translation>显示图片差异(&amp;D)</translation>
     </message>

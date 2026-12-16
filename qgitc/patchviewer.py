@@ -204,6 +204,8 @@ class PatchViewer(SourceViewer):
     # Emitted when an image preview is actually painted, so a preview is read
     # only after it has come into view.
     imageLineShown = Signal(object)
+    # Double-clicking an image preview requests its original in a new window.
+    imagePreviewRequested = Signal(object, str)
 
     def __init__(self, parent=None):
         super().__init__(parent)

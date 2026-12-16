@@ -2,9 +2,10 @@
 
 import os
 
-from PySide6.QtCore import QEvent, QPointF, QSize, QSizeF, Qt
-from PySide6.QtGui import QColor, QImage, QKeyEvent
+from PySide6.QtCore import QEvent, QPoint, QPointF, QSize, QSizeF, Qt
+from PySide6.QtGui import QColor, QImage, QKeyEvent, QMouseEvent
 from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QToolTip
 
 from qgitc.common import Commit
 from qgitc.difffetcher import DiffFetcher
@@ -15,6 +16,7 @@ from qgitc.imagediff import (
     ImageDiffController,
     ImageDiffLine,
     ImagePair,
+    ImagePreviewDialog,
     ImageRequest,
     createDifferenceOverlay,
     isImagePath,
@@ -51,6 +53,94 @@ class ImageDiffTest(TestBase):
             localPath=os.path.join(self.gitDir.name, name),
             isAdded=added,
             isDeleted=deleted)
+
+    def _showImageSection(self, viewer, fetcher, name, added=True):
+        fetcher.fileStarted.emit(
+            name, None if added else Git.LUC_SHA1, self.gitDir.name, ".")
+        if added:
+            header = b"new file mode 100644"
+            footer = "Binary files /dev/null and b/%s differ" % name
+        else:
+            header = b"index 0000000..1111111 100644"
+            footer = "Binary files a/%s and b/%s differ" % (name, name)
+        viewer.beginReading()
+        viewer.appendLines([
+            (DiffType.File, name.encode()),
+            (DiffType.FileInfo, header),
+            (DiffType.FileInfo, footer.encode()),
+            (DiffType.Diff, b""),
+        ])
+        viewer.endReading()
+        viewer.show()
+        self.processEvents()
+
+    def _previewDialogs(self, viewer):
+        return [dialog for dialog in
+                viewer.window().findChildren(ImagePreviewDialog)
+                if dialog.isVisible()]
+
+    def _doubleClickPane(self, viewer, line, index=0):
+        point = line._previewLayout().panes[index].imageRect.center()
+        pos = QPoint(int(viewer._gutterWidth + point.x()),
+                     int(viewer.lineTop(line.lineNo()) -
+                         viewer.verticalScrollBar().value() + point.y()))
+        globalPos = viewer.viewport().mapToGlobal(pos)
+        event = QMouseEvent(
+            QEvent.Type.MouseButtonDblClick, QPointF(pos), QPointF(pos),
+            QPointF(globalPos),
+            Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier)
+        QApplication.sendEvent(viewer.viewport(), event)
+        self.processEvents()
+
+    def _panePoint(self, viewer, line, index):
+        point = line._previewLayout().panes[index].imageRect.center()
+        return QPoint(int(viewer._gutterWidth + point.x()),
+                      int(viewer.lineTop(line.lineNo()) -
+                          viewer.verticalScrollBar().value() + point.y()))
+
+    def _showHoverImageViewer(self):
+        viewer = PatchViewer()
+        viewer.resize(600, 400)
+        viewer.appendLines([
+            (DiffType.File, b"image.png"),
+            (DiffType.FileInfo,
+             b"Binary files a/image.png and b/image.png differ"),
+        ])
+        viewer.endReading()
+
+        line = ImageDiffLine(viewer, "image.png",
+                             viewer.textLineAt(1).text())
+        viewer.replaceTextLine(1, line)
+        old = QImage(20, 10, QImage.Format_ARGB32)
+        old.fill(QColor(255, 0, 0))
+        new = QImage(40, 30, QImage.Format_ARGB32)
+        new.fill(QColor(0, 0, 255))
+        line.setResult(ImagePair(oldImage=old, newImage=new,
+                                 oldSize=old.size(), newSize=new.size()))
+        viewer.show()
+        self.processEvents()
+        return viewer, line
+
+    def _dragPreview(self, dialog, start: QPoint, end: QPoint):
+        label = dialog._label
+        globalStart = label.mapToGlobal(start)
+        globalEnd = globalStart + (end - start)
+        events = [
+            (QEvent.Type.MouseButtonPress, start, globalStart,
+             Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton),
+            (QEvent.Type.MouseMove, end, globalEnd,
+             Qt.MouseButton.NoButton, Qt.MouseButton.LeftButton),
+            (QEvent.Type.MouseButtonRelease, end, globalEnd,
+             Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton),
+        ]
+        for eventType, local, globalPos, button, buttons in events:
+            event = QMouseEvent(
+                eventType, QPointF(local), QPointF(local),
+                QPointF(globalPos), button, buttons,
+                Qt.KeyboardModifier.NoModifier)
+            QApplication.sendEvent(label, event)
+        self.processEvents()
 
     def test_is_image_path(self):
         self.assertTrue(isImagePath("docs/a.png"))
@@ -269,6 +359,7 @@ class ImageDiffTest(TestBase):
         oldInfo = line.hoverInfo(layout.panes[0].imageRect.center())
         self.assertIsNotNone(oldInfo)
         self.assertIn("20×10", oldInfo[0])
+        self.assertNotIn("\n", oldInfo[0])
         self.assertEqual(Qt.CursorShape.ArrowCursor, oldInfo[1])
 
         newInfo = line.hoverInfo(layout.panes[1].imageRect.center())
@@ -277,6 +368,73 @@ class ImageDiffTest(TestBase):
         self.assertEqual(Qt.CursorShape.ArrowCursor, newInfo[1])
 
         self.assertIsNone(line.hoverInfo(QPointF(-1, -1)))
+
+    def test_double_click_opens_full_resolution_preview(self):
+        viewer = PatchViewer()
+        viewer.resize(600, 400)
+        fetcher = DiffFetcher()
+        ImageDiffController(viewer, fetcher, viewer)
+        fullSize = QSize(2600, 1800)
+        image = QImage(fullSize, QImage.Format_ARGB32)
+        image.fill(QColor(20, 40, 60))
+        self.assertTrue(
+            image.save(os.path.join(self.gitDir.name, "large.png")))
+        self._showImageSection(viewer, fetcher, "large.png", added=True)
+
+        line = next(tl for tl in viewer._textLines.values()
+                    if isinstance(tl, ImageDiffLine))
+        self.wait(10000, lambda: line._loading)
+        self.assertFalse(line._loading)
+        self.assertLess(line._newImage.width(), fullSize.width())
+
+        self._doubleClickPane(viewer, line)
+        self.wait(10000, lambda: not self._previewDialogs(viewer))
+
+        dialogs = self._previewDialogs(viewer)
+        self.assertEqual(1, len(dialogs))
+        dialog = dialogs[0]
+        self.assertTrue(dialog.isWindow())
+        self.assertEqual(fullSize, dialog.image().size())
+        self.assertEqual(QColor(20, 40, 60),
+                         dialog.image().pixelColor(100, 100))
+        self.assertIn("large.png", dialog.windowTitle())
+        self.assertIn("2600×1800", dialog.windowTitle())
+        dialog.close()
+        self.processEvents()
+        self.assertEqual([], self._previewDialogs(viewer))
+
+    def test_double_click_previews_the_clicked_side(self):
+        self._commitImage("image.png", QColor(255, 0, 0), "add image")
+        _makeImage(os.path.join(self.gitDir.name, "image.png"),
+                   QColor(0, 0, 255))
+        viewer = PatchViewer()
+        viewer.resize(600, 400)
+        fetcher = DiffFetcher()
+        ImageDiffController(viewer, fetcher, viewer)
+        self._showImageSection(viewer, fetcher, "image.png", added=False)
+
+        line = next(tl for tl in viewer._textLines.values()
+                    if isinstance(tl, ImageDiffLine))
+        self.wait(10000, lambda: line._loading)
+        self.assertIsNotNone(line._oldImage)
+        self.assertIsNotNone(line._newImage)
+
+        self._doubleClickPane(viewer, line, 0)
+        self.wait(10000, lambda: not self._previewDialogs(viewer))
+        oldDialog = self._previewDialogs(viewer)[0]
+        self.assertEqual(QColor(255, 0, 0),
+                         oldDialog.image().pixelColor(0, 0))
+        oldDialog.close()
+        self.processEvents()
+        self.assertEqual([], self._previewDialogs(viewer))
+
+        self._doubleClickPane(viewer, line, 1)
+        self.wait(10000, lambda: not self._previewDialogs(viewer))
+        newDialog = self._previewDialogs(viewer)[0]
+        self.assertIsNot(oldDialog, newDialog)
+        self.assertEqual(QColor(0, 0, 255),
+                         newDialog.image().pixelColor(0, 0))
+        newDialog.close()
 
     def test_ctrl_d_toggles_image_diff(self):
         viewer = PatchViewer()
@@ -325,6 +483,113 @@ class ImageDiffTest(TestBase):
         hover = viewer._hoverInfoForLine(line, QPointF(x, y))
         self.assertIsNotNone(hover)
         self.assertIn("20×10", hover[0])
+        self.assertNotIn("\n", hover[0])
+
+    def test_viewer_hover_tooltip_is_delayed_and_stable(self):
+        QToolTip.hideText()
+        self.processEvents()
+        viewer, line = self._showHoverImageViewer()
+        try:
+            oldPoint = self._panePoint(viewer, line, 0)
+            QTest.mouseMove(viewer.viewport(), oldPoint)
+            self.processEvents()
+            self.assertFalse(QToolTip.isVisible(),
+                             "tooltip should wait before showing")
+            QTest.qWait(300)
+            self.assertFalse(QToolTip.isVisible())
+            QTest.qWait(550)
+            self.assertTrue(QToolTip.isVisible())
+            oldText = QToolTip.text()
+            self.assertIn("20×10", oldText)
+            self.assertTrue(oldText.startswith(
+                ImageDiffLine.tr("Old") + ": "))
+
+            # Moving within the same pane must keep the tip visible and stable.
+            QTest.mouseMove(viewer.viewport(), oldPoint + QPoint(2, 1))
+            self.processEvents()
+            self.assertTrue(QToolTip.isVisible())
+            self.assertEqual(oldText, QToolTip.text())
+
+            # Moving to the other pane hides the old tip and starts a new delay.
+            newPoint = self._panePoint(viewer, line, 1)
+            QTest.mouseMove(viewer.viewport(), newPoint)
+            self.processEvents()
+            QTest.qWait(400)
+            self.assertFalse(QToolTip.isVisible())
+            QTest.qWait(450)
+            self.assertTrue(QToolTip.isVisible())
+            newText = QToolTip.text()
+            self.assertIn("40×30", newText)
+            self.assertTrue(newText.startswith(
+                ImageDiffLine.tr("New") + ": "))
+
+            # Leaving the image region hides the tip promptly.
+            QTest.mouseMove(viewer.viewport(),
+                            QPoint(5, viewer.viewport().height() - 5))
+            self.processEvents()
+            QTest.qWait(400)
+            self.assertFalse(QToolTip.isVisible())
+        finally:
+            QToolTip.hideText()
+            viewer.close()
+            self.processEvents()
+
+    def test_viewer_hover_tooltip_is_cancelled_when_leaving(self):
+        viewer, line = self._showHoverImageViewer()
+        try:
+            point = self._panePoint(viewer, line, 0)
+            QTest.mouseMove(viewer.viewport(), point)
+            QTest.qWait(200)
+            self.assertFalse(QToolTip.isVisible())
+            QTest.mouseMove(viewer.viewport(),
+                            QPoint(5, viewer.viewport().height() - 5))
+            QTest.qWait(650)
+            self.assertFalse(QToolTip.isVisible())
+
+            QTest.mouseMove(viewer.viewport(), point)
+            QTest.qWait(850)
+            self.assertTrue(QToolTip.isVisible())
+            viewer.clear()
+            self.processEvents()
+            QTest.qWait(400)
+            self.assertFalse(QToolTip.isVisible())
+        finally:
+            QToolTip.hideText()
+            viewer.close()
+            self.processEvents()
+
+    def test_preview_drag_pans_horizontal_and_vertical_scrollbars(self):
+        image = QImage(1600, 1200, QImage.Format_ARGB32)
+        image.fill(QColor(20, 40, 60))
+        dialog = ImagePreviewDialog(image, "large.png")
+        dialog.show()
+        self.processEvents()
+        try:
+            hBar = dialog._scrollArea.horizontalScrollBar()
+            vBar = dialog._scrollArea.verticalScrollBar()
+            self.assertGreater(hBar.maximum(), 100)
+            self.assertGreater(vBar.maximum(), 100)
+            hBar.setValue(hBar.maximum() // 4)
+            vBar.setValue(vBar.maximum() // 4)
+            hStart = hBar.value()
+            vStart = vBar.value()
+
+            self._dragPreview(dialog, QPoint(hStart + 100, vStart + 100),
+                              QPoint(hStart + 20, vStart + 40))
+            self.assertEqual(hStart + 80, hBar.value())
+            self.assertEqual(vStart + 60, vBar.value())
+            self.assertNotEqual(Qt.CursorShape.ClosedHandCursor,
+                                dialog._label.cursor().shape())
+
+            hNow = hBar.value()
+            vNow = vBar.value()
+            self._dragPreview(dialog, QPoint(hNow + 100, vNow + 100),
+                              QPoint(hNow + 220, vNow + 180))
+            self.assertEqual(hNow - 120, hBar.value())
+            self.assertEqual(vNow - 80, vBar.value())
+        finally:
+            dialog.close()
+            self.processEvents()
 
     def test_only_visible_image_line_starts_loading(self):
         viewer = PatchViewer()

@@ -50,6 +50,9 @@ __all__ = ["TextViewer"]
 #: already built lines one conversion event may re-scan
 _MAX_RESCAN_PER_EVENT = 500
 
+#: how long the pointer must rest on a hoverable line before showing its tip
+_HOVER_TOOLTIP_DELAY = 700
+
 
 class TextViewer(QAbstractScrollArea):
 
@@ -99,6 +102,13 @@ class TextViewer(QAbstractScrollArea):
         self._cursor = TextCursor(self)
         self._lastSelectionKey = None
         self._clickTimer = QElapsedTimer()
+        self._hoverTooltipTimer = QTimer(self)
+        self._hoverTooltipTimer.setSingleShot(True)
+        self._hoverTooltipTimer.timeout.connect(self._showHoverTooltip)
+        self._hoverTooltipLine = None
+        self._hoverTooltipText = ""
+        self._hoverTooltipPos = QPoint()
+        self._hoverTooltipShown = False
 
         self.viewport().setMouseTracking(True)
         # the scroll range depends on the viewport size, which Qt may
@@ -639,6 +649,7 @@ class TextViewer(QAbstractScrollArea):
             self._onFind(self._findWidget.text, self._findWidget.flags)
 
     def clear(self):
+        self._hideHoverTooltip()
         self._lines = None
         self._textLines.clear()
         self._inReading = False
@@ -1629,6 +1640,7 @@ class TextViewer(QAbstractScrollArea):
         self.viewport().update()
 
     def mousePressEvent(self, event: QMouseEvent):
+        self._hideHoverTooltip()
         if event.button() != Qt.LeftButton:
             return
         if not self.hasTextLines():
@@ -1717,6 +1729,7 @@ class TextViewer(QAbstractScrollArea):
         self._maybeEmitSelectionChanged()
 
     def mouseDoubleClickEvent(self, event: QMouseEvent):
+        self._hideHoverTooltip()
         if event.button() != Qt.LeftButton:
             return
         if not self.hasTextLines():
@@ -1724,12 +1737,18 @@ class TextViewer(QAbstractScrollArea):
         if event.position().x() < self._gutterWidth:
             return
 
+        textLine = self.textLineForPos(event.position())
+        if textLine is not None:
+            doubleClickAt = getattr(textLine, "doubleClickAt", None)
+            if doubleClickAt is not None and \
+                    doubleClickAt(self._linePos(textLine, event.position())):
+                return
+
         self._clickTimer.restart()
         self._invalidateSelection()
         self._cursor.clear()
         self._maybeEmitSelectionChanged()
 
-        textLine = self.textLineForPos(event.position())
         if not textLine:
             return
 
@@ -1777,29 +1796,32 @@ class TextViewer(QAbstractScrollArea):
 
         self._clickOnLink = False
         self._link = None
+        if event.buttons() != Qt.NoButton:
+            self._hideHoverTooltip()
         if not self.hasTextLines():
+            self._hideHoverTooltip()
             return
         if self._pressOnGutter:
             # press started in the fold strip: no caret, no drag select
+            self._hideHoverTooltip()
             return
 
         pos = event.position().toPoint()
         textLine = self.textLineForPos(pos)
         if not textLine:
+            self._hideHoverTooltip()
             return
 
         if event.buttons() == Qt.NoButton:
             hoverInfo = self._hoverInfoForLine(textLine, pos)
             if hoverInfo is not None:
                 tooltip, cursorShape = hoverInfo
-                if tooltip:
-                    QToolTip.showText(
-                        event.globalPosition().toPoint(), tooltip)
-                else:
-                    QToolTip.hideText()
+                self._updateHoverTooltip(
+                    textLine, tooltip, event.globalPosition().toPoint())
                 self.viewport().setCursor(cursorShape)
                 return
 
+        self._hideHoverTooltip()
         offset = self._hitOffsetForPos(textLine, pos)
         if event.buttons() == Qt.LeftButton:
             self._invalidateSelection()
@@ -1840,17 +1862,54 @@ class TextViewer(QAbstractScrollArea):
             self._link or foldTip) else Qt.IBeamCursor
         self.viewport().setCursor(cursorShape)
 
+    def _updateHoverTooltip(self, textLine, tooltip, globalPos):
+        if not tooltip:
+            self._hideHoverTooltip()
+            return
+
+        self._hoverTooltipPos = globalPos
+        if textLine is self._hoverTooltipLine and \
+                tooltip == self._hoverTooltipText:
+            if not self._hoverTooltipShown and \
+                    not self._hoverTooltipTimer.isActive():
+                self._hoverTooltipTimer.start(_HOVER_TOOLTIP_DELAY)
+            return
+
+        self._hideHoverTooltip()
+        self._hoverTooltipLine = textLine
+        self._hoverTooltipText = tooltip
+        self._hoverTooltipPos = globalPos
+        self._hoverTooltipTimer.start(_HOVER_TOOLTIP_DELAY)
+
+    def _showHoverTooltip(self):
+        if self._hoverTooltipLine is None or not self._hoverTooltipText:
+            return
+        QToolTip.showText(self._hoverTooltipPos, self._hoverTooltipText)
+        self._hoverTooltipShown = True
+
+    def _hideHoverTooltip(self):
+        if self._hoverTooltipTimer.isActive():
+            self._hoverTooltipTimer.stop()
+        if self._hoverTooltipShown:
+            QToolTip.hideText()
+            self._hoverTooltipShown = False
+        self._hoverTooltipLine = None
+        self._hoverTooltipText = ""
+
     def _hoverInfoForLine(self, textLine, pos):
         hoverInfo = getattr(textLine, "hoverInfo", None)
         if hoverInfo is None:
             return None
 
+        return hoverInfo(self._linePos(textLine, pos))
+
+    def _linePos(self, textLine, pos):
         x = pos.x() - self._gutterWidth
         if not textLine.wrap():
             x += self.horizontalScrollBar().value()
         y = pos.y() - (self.lineTop(textLine.lineNo()) -
                        self.verticalScrollBar().value())
-        return hoverInfo(QPointF(x, y))
+        return QPointF(x, y)
 
     def contextMenuEvent(self, event):
         viewportPos = self.viewport().mapFromParent(event.pos())
@@ -1965,8 +2024,11 @@ class TextViewer(QAbstractScrollArea):
                 self._autoScrollTimer.stop()
 
     def eventFilter(self, obj, event):
-        if obj is self.viewport() and event.type() == QEvent.Resize:
-            self._adjustScrollbars()
+        if obj is self.viewport():
+            if event.type() == QEvent.Resize:
+                self._adjustScrollbars()
+            elif event.type() in (QEvent.Leave, QEvent.Hide, QEvent.Wheel):
+                self._hideHoverTooltip()
         return super().eventFilter(obj, event)
 
     def executeFind(self):

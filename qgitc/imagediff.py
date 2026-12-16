@@ -9,6 +9,7 @@ from PySide6.QtCore import (
     QCoreApplication,
     QIODevice,
     QObject,
+    QPoint,
     QRectF,
     QRunnable,
     QSize,
@@ -19,13 +20,23 @@ from PySide6.QtCore import (
 from PySide6.QtGui import (
     QColor,
     QFontMetrics,
+    QGuiApplication,
     QImage,
     QImageReader,
     QPainter,
     QPalette,
     QPen,
+    QPixmap,
 )
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import (
+    QDialog,
+    QFrame,
+    QLabel,
+    QMessageBox,
+    QScrollArea,
+    QVBoxLayout,
+    QWidget,
+)
 
 from qgitc.common import logger
 from qgitc.gitutils import Git
@@ -52,6 +63,12 @@ _PANE_GAP = 8
 # The image is fitted into the pane, never enlarged: a small image stays
 # crisp, and a big one still fits the viewport.
 _MAX_VIEWPORT_RATIO = 0.65
+
+# The detail window opens at the image's original size, bounded by a share of
+# the screen so it stays manageable; the rest is one scroll away.
+_PREVIEW_MIN_WIDTH = 400
+_PREVIEW_MIN_HEIGHT = 300
+_PREVIEW_SCREEN_RATIO = 0.85
 
 
 def isImagePath(path: str) -> bool:
@@ -153,11 +170,13 @@ def _readNewSide(request: ImageRequest) -> Optional[bytes]:
     return _readGitBlob(request.cwd, request.sha1 + ":" + request.revPath)
 
 
-def _decodeImage(data: bytes):
-    """Decode bytes into a QImage bounded by MAX_DECODE_DIMENSION.
+def _decodeImage(data: bytes,
+                 maxDimension: Optional[int] = MAX_DECODE_DIMENSION):
+    """Decode bytes into a QImage bounded by maxDimension.
 
     Returns (image, originalSize, errorCode); a size is returned even when
     decoding fails so the caller can still report what git held.
+    A maxDimension of None decodes at the image's original resolution.
     """
     if not data:
         return None, QSize(), "decode"
@@ -170,11 +189,12 @@ def _decodeImage(data: bytes):
     reader = QImageReader(buffer)
     reader.setAutoTransform(True)
     size = reader.size()
-    if size.isValid() and size.width() > 0 and size.height() > 0:
+    bounded = maxDimension is not None and maxDimension > 0
+    if bounded and size.isValid() and size.width() > 0 and size.height() > 0:
         longest = max(size.width(), size.height())
-        if longest > MAX_DECODE_DIMENSION:
+        if longest > maxDimension:
             reader.setScaledSize(size.scaled(
-                MAX_DECODE_DIMENSION, MAX_DECODE_DIMENSION,
+                maxDimension, maxDimension,
                 Qt.AspectRatioMode.KeepAspectRatio))
     image = reader.read()
     if image.isNull():
@@ -184,16 +204,17 @@ def _decodeImage(data: bytes):
         size = image.size()
     # Some formats (SVG without an intrinsic size) report no size up front;
     # bound what was actually decoded as well.
-    if image.width() > MAX_DECODE_DIMENSION or \
-            image.height() > MAX_DECODE_DIMENSION:
+    if bounded and (image.width() > maxDimension or
+                    image.height() > maxDimension):
         image = image.scaled(
-            MAX_DECODE_DIMENSION, MAX_DECODE_DIMENSION,
+            maxDimension, maxDimension,
             Qt.AspectRatioMode.KeepAspectRatio,
             Qt.TransformationMode.SmoothTransformation)
     return image, size, ""
 
 
-def _loadSide(readFunc) -> tuple:
+def _loadSide(readFunc,
+              maxDimension: Optional[int] = MAX_DECODE_DIMENSION) -> tuple:
     try:
         data = readFunc()
     except _ImageTooLarge:
@@ -204,7 +225,7 @@ def _loadSide(readFunc) -> tuple:
 
     if data is None:
         return None, QSize(), ""
-    return _decodeImage(data)
+    return _decodeImage(data, maxDimension)
 
 
 def loadImagePair(request: ImageRequest) -> ImagePair:
@@ -217,6 +238,17 @@ def loadImagePair(request: ImageRequest) -> ImagePair:
     if oldImage is None and newImage is None:
         pair.error = oldError or newError or "missing"
     return pair
+
+
+def loadImagePreview(request: ImageRequest, side: str) -> tuple:
+    """Load one side at its original resolution for the detail window.
+
+    Returns (image, originalSize, errorCode). Unlike loadImagePair, decoding
+    is not bounded by MAX_DECODE_DIMENSION.
+    """
+    if side == "old":
+        return _loadSide(lambda: _readOldSide(request), maxDimension=None)
+    return _loadSide(lambda: _readNewSide(request), maxDimension=None)
 
 
 def createDifferenceOverlay(oldImage: QImage, newImage: QImage,
@@ -267,6 +299,7 @@ def createDifferenceOverlay(oldImage: QImage, newImage: QImage,
 
 class ImageLoadSignals(QObject):
     finished = Signal(int, object)
+    previewFinished = Signal(int, object)
 
 
 class ImageLoadTask(QRunnable):
@@ -285,6 +318,122 @@ class ImageLoadTask(QRunnable):
             logger.exception("Failed to load image for %s", self._request.revPath)
             pair = ImagePair(error="read")
         self._signals.finished.emit(self._token, pair)
+
+
+class ImagePreviewTask(QRunnable):
+    def __init__(self, token: int, request: ImageRequest, side: str,
+                 signals: ImageLoadSignals):
+        super().__init__()
+        self._token = token
+        self._request = request
+        self._side = side
+        self._signals = signals
+        self.setAutoDelete(True)
+
+    def run(self):
+        try:
+            image, _, error = loadImagePreview(self._request, self._side)
+        except Exception:
+            logger.exception("Failed to load preview image for %s",
+                             self._request.revPath)
+            image, error = None, "read"
+        self._signals.previewFinished.emit(
+            self._token, (image, error))
+
+
+class _PreviewImageLabel(QLabel):
+    """The original-size image label, pannable by dragging it."""
+
+    def __init__(self, scrollArea: QScrollArea, parent=None):
+        super().__init__(parent)
+        self._scrollArea = scrollArea
+        self._dragStartPos: Optional[QPoint] = None
+        self._dragStartH = 0
+        self._dragStartV = 0
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._dragStartPos = event.globalPosition().toPoint()
+            self._dragStartH = self._scrollArea.horizontalScrollBar().value()
+            self._dragStartV = self._scrollArea.verticalScrollBar().value()
+            self.setCursor(Qt.CursorShape.ClosedHandCursor)
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self._dragStartPos is not None and \
+                event.buttons() & Qt.MouseButton.LeftButton:
+            delta = event.globalPosition().toPoint() - self._dragStartPos
+            self._scrollArea.horizontalScrollBar().setValue(
+                self._dragStartH - delta.x())
+            self._scrollArea.verticalScrollBar().setValue(
+                self._dragStartV - delta.y())
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton and \
+                self._dragStartPos is not None:
+            self._dragStartPos = None
+            self.unsetCursor()
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
+
+class ImagePreviewDialog(QDialog):
+    """Modeless window showing one image at its original resolution.
+
+    The image is not fitted: a large image keeps every pixel and scrolls, so
+    the details hidden by the inline preview stay visible.
+    """
+
+    def __init__(self, image: QImage, title: str, parent=None):
+        super().__init__(parent)
+        self._image = image
+        self.setWindowTitle(title)
+        self.setModal(False)
+        self.setWindowFlags(
+            self.windowFlags() | Qt.WindowType.WindowMinMaxButtonsHint |
+            Qt.WindowType.WindowCloseButtonHint)
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
+
+        self._scrollArea = QScrollArea(self)
+        self._label = _PreviewImageLabel(self._scrollArea, self._scrollArea)
+        self._label.setPixmap(QPixmap.fromImage(image))
+        self._label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._label.setBackgroundRole(QPalette.ColorRole.Base)
+        self._label.setAutoFillBackground(True)
+
+        self._scrollArea.setFrameShape(QFrame.Shape.NoFrame)
+        self._scrollArea.setWidget(self._label)
+        self._scrollArea.setWidgetResizable(False)
+        self._scrollArea.setAlignment(
+            Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self._scrollArea)
+        self._resizeForImage(image.size())
+
+    def image(self) -> QImage:
+        return self._image
+
+    def _resizeForImage(self, size: QSize):
+        screen = QGuiApplication.primaryScreen()
+        if screen is not None:
+            available = screen.availableGeometry()
+            maxWidth = max(_PREVIEW_MIN_WIDTH,
+                           int(available.width() * _PREVIEW_SCREEN_RATIO))
+            maxHeight = max(_PREVIEW_MIN_HEIGHT,
+                            int(available.height() * _PREVIEW_SCREEN_RATIO))
+        else:
+            maxWidth, maxHeight = 1280, 800
+        width = min(max(size.width(), _PREVIEW_MIN_WIDTH), maxWidth)
+        height = min(max(size.height(), _PREVIEW_MIN_HEIGHT), maxHeight)
+        self.resize(width, height)
 
 
 @dataclass
@@ -399,6 +548,13 @@ class ImageDiffLine(TextLine):
         return [(self._oldImage, self._oldError, self._oldSize),
                 (self._newImage, self._newError, self._newSize)]
 
+    def _sides(self):
+        if self._isAdded:
+            return ["new"]
+        if self._isDeleted:
+            return ["old"]
+        return ["old", "new"]
+
     def _caption(self, index, count):
         """Warning painted above the preview, or "" when there is none.
 
@@ -417,6 +573,9 @@ class ImageDiffLine(TextLine):
         if self._isAdded or self._isDeleted:
             return ""
         return self.tr("Old") if index == 0 else self.tr("New")
+
+    def sideLabel(self, side: str) -> str:
+        return self._hoverLabel(0 if side == "old" else 1)
 
     def _errorText(self, code: str) -> str:
         if code == "too-large":
@@ -500,6 +659,17 @@ class ImageDiffLine(TextLine):
                 text = "{}: {}".format(pane.label, text)
             return text, Qt.CursorShape.ArrowCursor
         return None
+
+    def doubleClickAt(self, pos) -> bool:
+        """Request the original of the clicked side; return whether handled."""
+        for pane, side in zip(self._previewLayout().panes, self._sides()):
+            if not pane.imageRect.contains(pos):
+                continue
+            if pane.image is None or pane.image.isNull():
+                return False
+            self._viewer.imagePreviewRequested.emit(self, side)
+            return True
+        return False
 
     # -- painting ----------------------------------------------------------
 
@@ -600,18 +770,25 @@ class ImageDiffController(QObject):
         self._lines = []
         self._pending = {}
         self._loads = {}
+        self._requests = {}
+        self._previews = {}
+        self._previewLoads = {}
+        self._previewPending = set()
         self._token = 0
+        self._previewToken = 0
         self._showDifference = False
         # path -> (sha1, cwd, repoDir), bound when the file marker is parsed
         self._sections = {}
         self._signals = ImageLoadSignals(self)
         self._signals.finished.connect(self._onLoaded)
+        self._signals.previewFinished.connect(self._onPreviewLoaded)
         self._pool = QThreadPool(self)
         self._pool.setMaxThreadCount(2)
 
         viewer.fileSectionAdded.connect(self._onSectionAdded)
         viewer.imageDiffToggleRequested.connect(self.toggleDifference)
         viewer.imageLineShown.connect(self._onImageLineShown)
+        viewer.imagePreviewRequested.connect(self._onPreviewRequested)
         viewer.cleared.connect(self.clear)
         fetcher.fileStarted.connect(self._onFileStarted)
 
@@ -619,6 +796,9 @@ class ImageDiffController(QObject):
         self._lines.clear()
         self._pending.clear()
         self._loads.clear()
+        self._requests.clear()
+        self._previewLoads.clear()
+        self._previewPending.clear()
         self._sections.clear()
         self._showDifference = False
 
@@ -653,6 +833,7 @@ class ImageDiffController(QObject):
         self._lines.append(line)
         self._viewer.registerImageLine(line)
 
+        self._requests[line] = request
         self._pending[line] = request
 
     def _onImageLineShown(self, line):
@@ -728,6 +909,62 @@ class ImageDiffController(QObject):
                 self._viewer.textLineAt(line.lineNo()) is not line:
             return
         line.setResult(pair)
+
+    def _onPreviewRequested(self, line, side):
+        key = (line, side)
+        dialog = self._previews.get(key)
+        if dialog is not None:
+            dialog.show()
+            dialog.raise_()
+            dialog.activateWindow()
+            return
+        if key in self._previewPending:
+            return
+        request = self._requests.get(line)
+        if request is None:
+            return
+        self._previewPending.add(key)
+        self._previewToken += 1
+        token = self._previewToken
+        self._previewLoads[token] = key
+        self._pool.start(ImagePreviewTask(
+            token, request, side, self._signals))
+
+    def _onPreviewLoaded(self, token, result):
+        key = self._previewLoads.pop(token, None)
+        if key is None:
+            return
+        self._previewPending.discard(key)
+        line, side = key
+        # The document may have been replaced while the original was loading;
+        # do not open a window for a line that is no longer shown.
+        if line.lineNo() < 0 or \
+                self._viewer.textLineAt(line.lineNo()) is not line:
+            return
+        image, error = result
+        if image is None or image.isNull():
+            logger.warning("Failed to load original image for %s: %s",
+                           line.path(), error)
+            QMessageBox.warning(
+                self._viewer, self.tr("Image preview"),
+                self.tr("Cannot load the original image"))
+            return
+        title = self._previewTitle(line, side, image)
+        dialog = ImagePreviewDialog(image, title, self._viewer.window())
+        self._previews[key] = dialog
+        dialog.destroyed.connect(
+            lambda _=None, key=key: self._previews.pop(key, None))
+        dialog.show()
+        dialog.raise_()
+        dialog.activateWindow()
+
+    def _previewTitle(self, line, side, image):
+        parts = [line.path()]
+        label = line.sideLabel(side)
+        if label:
+            parts.append(label)
+        parts.append("{}×{}".format(image.width(), image.height()))
+        return " - ".join(parts)
 
     def toggleDifference(self):
         if not self._lines:
