@@ -554,8 +554,6 @@ class AiModelBase(QObject):
 
             reasoning = self._getReasoning(delta)
             if reasoning:
-                # content and reasoning are mutually exclusive in a single delta.
-                assert not content
                 self._choiceReasonings[choiceIndex] = self._choiceReasonings.get(
                     choiceIndex) + reasoning
                 self._isReasoningFinishedEmitted = False
