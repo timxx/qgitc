@@ -90,14 +90,25 @@ class UpdateUnit:
 
     @property
     def displayName(self) -> str:
-        if not self.isTopLevel:
-            return self.relativePath
-        name = os.path.basename(os.path.normpath(self.absolutePath))
-        return name or self.absolutePath
+        return repoDisplayName(self.relativePath, self.absolutePath)
 
     def __repr__(self):
         return "UpdateUnit(%r, submodules=%r, remote=%r)" % (
             self.relativePath, self.hasSubmodules, self.hasRemote)
+
+
+def repoDisplayName(relativePath: str, absolutePath: str) -> str:
+    """Return the short name shown for a repository in logs and dialogs.
+
+    Only the repository's own directory is shown; its parent directories
+    below the opened working copy are left out.
+    """
+    if relativePath in ("", "."):
+        path = absolutePath
+    else:
+        path = relativePath
+    name = os.path.basename(os.path.normpath(path))
+    return name or path or absolutePath
 
 
 def gitEnv():

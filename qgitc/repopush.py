@@ -28,6 +28,7 @@ from qgitc.repoupdate import (
     hasUnmergedPaths,
     inProgressOperation,
     pullArgs,
+    repoDisplayName,
     runGitStreaming,
     summarizeError,
     supportsPullAutostash,
@@ -76,10 +77,7 @@ class PushUnit:
 
     @property
     def displayName(self) -> str:
-        if not self.isTopLevel:
-            return self.relativePath
-        name = os.path.basename(os.path.normpath(self.absolutePath))
-        return name or self.absolutePath
+        return repoDisplayName(self.relativePath, self.absolutePath)
 
     def __repr__(self):
         return "PushUnit(%r, remote=%r)" % (self.relativePath, self.hasRemote)

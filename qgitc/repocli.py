@@ -9,6 +9,7 @@ can run in a terminal or from a hook.
 """
 
 import os
+import re
 import shutil
 import sys
 import threading
@@ -59,11 +60,44 @@ def initGitForCli():
     return gitBin
 
 
+_ANSI_RESET = "\x1b[0m"
+_ANSI_RED = "\x1b[31m"
+# one color for every repository tag; red is reserved for error lines
+_ANSI_REPO = "\x1b[36m"
+_ERROR_LINE_PATTERN = re.compile(
+    r"(?:^|\s)(?i:error|fatal):"
+    r"|^\s*CONFLICT\b"
+    r"|Automatic merge failed"
+    r"|^\s*!\s+\[(?:remote )?rejected\]")
+
+
+def supportsColor(stream) -> bool:
+    """Return whether ANSI colors may be written to *stream*."""
+    if os.environ.get("NO_COLOR"):
+        return False
+    if os.environ.get("TERM", "").lower() == "dumb":
+        return False
+    isatty = getattr(stream, "isatty", None)
+    if not isatty:
+        return False
+    try:
+        if not isatty():
+            return False
+    except (OSError, ValueError):
+        return False
+    return True
+
+
 class _Output:
-    """Thread-safe writer that prefixes every output line with its repo."""
+    """Thread-safe writer that prefixes every output line with its repo.
+
+    On a color terminal every repository tag uses the same color, while error
+    lines are red. Without color support the output is plain text.
+    """
 
     def __init__(self, stream):
         self._stream = stream
+        self._color = supportsColor(stream)
         self._lock = threading.Lock()
         # keyed by repository, so two repositories with the same label never
         # share a pending progress line
@@ -72,37 +106,52 @@ class _Output:
         # must not repeat the error lines that were just printed
         self._written = set()
 
-    def writeLine(self, name, text, key=None):
+    def _formatLine(self, name, text, isError=False):
+        if not self._color:
+            return "[%s] %s" % (name, text)
+        if isError:
+            return "%s[%s] %s%s" % (_ANSI_RED, name, text, _ANSI_RESET)
+        return "%s[%s]%s %s" % (_ANSI_REPO, name, _ANSI_RESET, text)
+
+    def writeLine(self, name, text, key=None, isError=False):
         with self._lock:
             if key is not None:
                 self._written.add(key)
-            self._stream.write("[%s] %s\n" % (name, text))
+            if _ERROR_LINE_PATTERN.search(text):
+                isError = True
+            self._stream.write(
+                self._formatLine(name, text, isError) + "\n")
             self._stream.flush()
 
-    def writeSummary(self, text):
+    def writeSummary(self, text, isError=False):
         """Write a closing line that belongs to no repository."""
         with self._lock:
+            if self._color and isError:
+                text = _ANSI_RED + text + _ANSI_RESET
             self._stream.write(text + "\n")
             self._stream.flush()
 
     def writeChunk(self, key, name, text):
         if not text:
             return
-        # git progress uses a carriage return to redraw one line; keep the
-        # last state of such a line instead of replaying every redraw
-        pending = self._pending.get(key, "") + text
-        lines = pending.replace("\r\n", "\n").split("\n")
-        self._pending[key] = lines.pop()
         with self._lock:
+            # git progress uses a carriage return to redraw one line; keep the
+            # last state of such a line instead of replaying every redraw
+            pending = self._pending.get(key, "") + text
+            lines = pending.replace("\r\n", "\n").split("\n")
+            self._pending[key] = lines.pop()
             for rawLine in lines:
                 line = rawLine.split("\r")[-1].rstrip()
                 if line:
                     self._written.add(key)
-                    self._stream.write("[%s] %s\n" % (name, line))
+                    isError = bool(_ERROR_LINE_PATTERN.search(line))
+                    self._stream.write(
+                        self._formatLine(name, line, isError) + "\n")
             self._stream.flush()
 
     def flushPending(self, key, name):
-        rest = self._pending.pop(key, "")
+        with self._lock:
+            rest = self._pending.pop(key, "")
         rest = rest.split("\r")[-1].strip()
         if rest:
             self.writeLine(name, rest, key)
@@ -188,7 +237,7 @@ def runPull(rootDir, rebase=None, autostash=None, out=None, aborted=None):
         return 130
     except Exception as e:
         logger.exception("pull failed in %s", rootDir)
-        output.writeSummary("pull failed: %s" % e)
+        output.writeSummary("pull failed: %s" % e, isError=True)
         return 1
 
     failed = 0
@@ -204,18 +253,22 @@ def runPull(rootDir, rebase=None, autostash=None, out=None, aborted=None):
             if output.hasOutput(key):
                 # git already printed its own error lines with the repo prefix;
                 # repeating the summarized message would duplicate them
-                output.writeLine(name, "failed")
+                output.writeLine(name, "failed", key, isError=True)
             else:
-                output.writeLine(name, "failed: %s" % message)
+                output.writeLine(name, "failed: %s" % message, key,
+                                 isError=True)
         elif status == UPDATE_STATUS_ABORTED:
             wasAborted = True
-            output.writeLine(name, "aborted")
+            output.writeLine(name, "aborted", key)
         elif status == UPDATE_STATUS_SKIPPED:
             skipped += 1
-            output.writeLine(name, "no remote")
+            output.writeLine(name, "no remote", key)
         elif status == UPDATE_STATUS_UP_TO_DATE:
             done += 1
-            output.writeLine(name, "up to date")
+            # git already printed "Already up to date." (or the branch
+            # variant); only add the tag when the pull printed nothing
+            if not output.hasOutput(key):
+                output.writeLine(name, "up to date", key)
         else:
             done += 1
 
@@ -225,7 +278,7 @@ def runPull(rootDir, rebase=None, autostash=None, out=None, aborted=None):
         return 130
     if failed:
         output.writeSummary("Finished: %d updated, %d failed."
-                            % (done, failed))
+                            % (done, failed), isError=True)
         return 1
     text = "Finished: %d repositories updated." % done
     if skipped:
@@ -265,7 +318,7 @@ def runPush(rootDir, autoUpdate=True, out=None, aborted=None):
         return 130
     except Exception as e:
         logger.exception("push failed in %s", rootDir)
-        output.writeSummary("push failed: %s" % e)
+        output.writeSummary("push failed: %s" % e, isError=True)
         return 1
 
     failed = 0
@@ -281,12 +334,13 @@ def runPush(rootDir, autoUpdate=True, out=None, aborted=None):
             if output.hasOutput(key):
                 # git already printed its own error lines with the repo prefix;
                 # repeating the summarized message would duplicate them
-                output.writeLine(name, "failed")
+                output.writeLine(name, "failed", key, isError=True)
             else:
-                output.writeLine(name, "failed: %s" % message)
+                output.writeLine(name, "failed: %s" % message, key,
+                                 isError=True)
         elif status == PUSH_STATUS_ABORTED:
             wasAborted = True
-            output.writeLine(name, "aborted")
+            output.writeLine(name, "aborted", key)
         elif status == PUSH_STATUS_NO_NEED:
             skipped += 1
         elif status == PUSH_STATUS_SKIPPED:
@@ -298,7 +352,7 @@ def runPush(rootDir, autoUpdate=True, out=None, aborted=None):
         elif status in (PUSH_STATUS_PUSHED, PUSH_STATUS_UPDATED_AND_PUSHED):
             done += 1
             if status == PUSH_STATUS_UPDATED_AND_PUSHED:
-                output.writeLine(name, "updated and pushed")
+                output.writeLine(name, "updated and pushed", key)
 
     if wasAborted:
         output.writeSummary("Aborted: %d pushed, %d failed."
@@ -306,7 +360,7 @@ def runPush(rootDir, autoUpdate=True, out=None, aborted=None):
         return 130
     if failed:
         output.writeSummary("Finished: %d pushed, %d failed."
-                            % (done, failed))
+                            % (done, failed), isError=True)
         return 1
     text = "Finished: %d repositories pushed." % done
     if skipped:
@@ -318,11 +372,11 @@ def runPush(rootDir, autoUpdate=True, out=None, aborted=None):
 def runPullCommand(args):
     """Entry point for ``qgitc pull``; returns the process exit code."""
     if initGitForCli() is None:
-        sys.stderr.write("qgitc: git executable not found\n")
+        _writeCliError("qgitc: git executable not found")
         return 1
     rootDir = Git.repoTopLevelDir(os.getcwd())
     if not rootDir:
-        sys.stderr.write("qgitc: not inside a git repository\n")
+        _writeCliError("qgitc: not inside a git repository")
         return 1
     return runPull(rootDir, args.rebase, args.autostash)
 
@@ -330,10 +384,16 @@ def runPullCommand(args):
 def runPushCommand(args):
     """Entry point for ``qgitc push``; returns the process exit code."""
     if initGitForCli() is None:
-        sys.stderr.write("qgitc: git executable not found\n")
+        _writeCliError("qgitc: git executable not found")
         return 1
     rootDir = Git.repoTopLevelDir(os.getcwd())
     if not rootDir:
-        sys.stderr.write("qgitc: not inside a git repository\n")
+        _writeCliError("qgitc: not inside a git repository")
         return 1
     return runPush(rootDir, args.autoUpdate)
+
+
+def _writeCliError(text):
+    if supportsColor(sys.stderr):
+        text = _ANSI_RED + text + _ANSI_RESET
+    sys.stderr.write(text + "\n")

@@ -313,6 +313,9 @@ def attachConsole():
             sys.stdout = conout
             sys.stderr = conout
             sys.stdin = open("CONIN$", "r")
+
+            from colorama import just_fix_windows_console
+            just_fix_windows_console()
     except:
         pass
 

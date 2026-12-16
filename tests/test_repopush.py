@@ -209,6 +209,13 @@ class TestDiscoverPushUnits(TestBase):
         units = buildPushUnits(self.gitDir.name, [".", "child"])
         self.assertEqual([unit.relativePath for unit in units], [".", "child"])
 
+    def testDisplayNameKeepsOnlyTheRepositoryDirectory(self):
+        createRepo(os.path.join(self.gitDir.name, "group", "child"))
+
+        units = buildPushUnits(self.gitDir.name, [".", "group/child"])
+        self.assertEqual([unit.displayName for unit in units],
+                         [os.path.basename(self.gitDir.name), "child"])
+
     def testGrandchildSubmoduleIsAlsoPushed(self):
         """Every repository gets its own push, even below a submodule."""
         childDir = os.path.join(self.gitDir.name, "child")

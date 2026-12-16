@@ -251,3 +251,11 @@ class TestRepoProgressDialogLog(TestBase):
 
         brush = self._foregroundOfBlock("[alpha] alpha one")
         self.assertEqual(brush.style(), Qt.NoBrush)
+
+    def testNestedRepositoryIsListedByItsDirectoryName(self):
+        from qgitc.repoupdate import UpdateUnit
+
+        self.dialog.setUnits(
+            [UpdateUnit("group/child", "/tmp/root/group/child")])
+        self.assertEqual(self.dialog._unitList.item(0).text(),
+                         "child: pending")

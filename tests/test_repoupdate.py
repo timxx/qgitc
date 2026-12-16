@@ -229,6 +229,13 @@ class TestDiscoverIndependentRepos(TestBase):
                          [".", "libA", "libs/libB"])
         self.assertFalse(units[0].hasSubmodules)
 
+    def testDisplayNameKeepsOnlyTheRepositoryDirectory(self):
+        createRepo(os.path.join(self.gitDir.name, "libs", "libB"))
+
+        units = buildUpdateUnits(self.gitDir.name, [".", "libs/libB"])
+        self.assertEqual([unit.displayName for unit in units],
+                         [os.path.basename(self.gitDir.name), "libB"])
+
     def testContainerWithoutRepoIsNotAUnit(self):
         """A plain container directory must not show up as a repository."""
         container = os.path.join(self.gitDir.name, "container")
