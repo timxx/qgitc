@@ -167,3 +167,41 @@ class TestDiffFinder(TestBase):
         self.assertEqual(spy.count(), 1)
         self.assertEqual(spy.at(0)[0], FIND_CANCELED)
 
+    def testRemapIndicesShiftsResultsAndPendingLookups(self):
+        self._diffFinder = DiffFinder(None)
+        param = FindParameter(range(2, 5), "Hello",
+                              FindField.AddOrDel, FIND_EXTACT)
+        self._diffFinder.updateParameters(param, None, [])
+        self._diffFinder._result.extend([2, 4])
+        self._diffFinder._sha1IndexMap.update({"a": 2, "b": 4})
+
+        # two rows inserted at the front, one before the old row 4
+        self._diffFinder.remapIndices([0, 0, 4])
+
+        self.assertEqual([4, 7], self._diffFinder.findResult)
+        self.assertEqual({"a": 4, "b": 7}, self._diffFinder._sha1IndexMap)
+        self.assertEqual(range(4, 8), self._diffFinder._param.range)
+
+    def testRemapIndicesKeepsBackwardRangeStart(self):
+        self._diffFinder = DiffFinder(None)
+        param = FindParameter(range(5, -1, -1), "Hello",
+                              FindField.AddOrDel, FIND_EXTACT)
+        self._diffFinder.updateParameters(param, None, [])
+        self._diffFinder._result.append(3)
+
+        self._diffFinder.remapIndices([0, 1])
+
+        self.assertEqual([5], self._diffFinder.findResult)
+        self.assertEqual(range(7, -1, -1), self._diffFinder._param.range)
+
+    def testRemapIndicesWithoutInsertsIsNoOp(self):
+        self._diffFinder = DiffFinder(None)
+        param = FindParameter(range(0, 2), "Hello",
+                              FindField.AddOrDel, FIND_EXTACT)
+        self._diffFinder.updateParameters(param, None, [])
+        self._diffFinder._result.append(1)
+
+        self._diffFinder.remapIndices([])
+
+        self.assertEqual([1], self._diffFinder.findResult)
+        self.assertEqual(range(0, 2), self._diffFinder._param.range)

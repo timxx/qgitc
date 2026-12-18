@@ -185,6 +185,31 @@ class DiffFinder(QObject):
         self._result.clear()
         self._sha1IndexMap.clear()
 
+    def remapIndices(self, insertPositions: List[int]):
+        """Shift row-indexed results after rows were inserted into the source."""
+        if not insertPositions:
+            return
+
+        self._result = [self._remapIndex(i, insertPositions)
+                        for i in self._result]
+        self._sha1IndexMap = {
+            sha1: self._remapIndex(i, insertPositions)
+            for sha1, i in self._sha1IndexMap.items()
+        }
+
+        if self._param is not None:
+            rg = self._param.range
+            self._param.range = range(
+                self._remapIndex(rg.start, insertPositions),
+                self._remapIndex(rg.stop, insertPositions),
+                rg.step)
+
+    @staticmethod
+    def _remapIndex(index: int, insertPositions: List[int]) -> int:
+        if index < 0:
+            return index
+        return index + bisect.bisect_right(insertPositions, index)
+
     def isRunning(self):
         return bool(self._finders) or bool(self._pendingFinders)
 

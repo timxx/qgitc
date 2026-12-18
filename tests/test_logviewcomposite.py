@@ -2,14 +2,50 @@
 """Unit tests for LogView's composite-mode incremental merge."""
 
 from datetime import datetime, timedelta
+from unittest.mock import patch
 
-from PySide6.QtCore import QEvent, Qt
+from PySide6.QtCore import QEvent, QObject, Qt, Signal
 from PySide6.QtGui import QKeyEvent
 
-from qgitc.common import Commit
+from qgitc.common import (
+    FIND_EXTACT,
+    Commit,
+    FindField,
+    FindParameter,
+)
 from qgitc.gitutils import Git
 from qgitc.logview import LogView
 from tests.base import TestBase
+
+
+class _FakeFindWorker(QObject):
+    """Stand-in for FindWorker so finder tests need no git process."""
+
+    resultAvailable = Signal(list)
+    finished = Signal(int)
+
+    matches = set()
+    pending = []
+    deferResults = False
+
+    def __init__(self, submodule, parent=None):
+        super().__init__(parent)
+        self._submodule = submodule
+
+    def find(self, sha1s, param, filterPath=None):
+        if type(self).deferResults:
+            type(self).pending.append((self, list(sha1s)))
+            return
+        self.report(sha1s)
+
+    def report(self, sha1s):
+        matched = [sha1 for sha1 in sha1s if sha1 in type(self).matches]
+        if matched:
+            self.resultAvailable.emit(matched)
+        self.finished.emit(0)
+
+    def cancel(self):
+        pass
 
 
 class TestLogViewCompositeMerge(TestBase):
@@ -20,6 +56,9 @@ class TestLogViewCompositeMerge(TestBase):
 
     def setUp(self):
         super().setUp()
+        _FakeFindWorker.matches = set()
+        _FakeFindWorker.pending = []
+        _FakeFindWorker.deferResults = False
         self._logView = LogView()
         self._logView.resize(400, 120)
         # pretend we are in composite mode without wiring up submodules
@@ -456,6 +495,82 @@ class TestLogViewCompositeMerge(TestBase):
         self.assertEqual(0, remap(0, [1]))
         self.assertEqual(5, remap(3, [0, 2]))
         self.assertEqual(3, remap(3, []))
+
+    # ------------------------------------------------------------------
+    #  Find results follow their rows while newer batches stream in
+    # ------------------------------------------------------------------
+    def _startFind(self, pattern):
+        found = []
+        param = FindParameter(range(0, self._logView.getCount()), pattern,
+                              FindField.AddOrDel, FIND_EXTACT)
+        self._logView.findFinished.connect(found.append)
+        _FakeFindWorker.pending = []
+        with patch("qgitc.difffinder.FindWorker", _FakeFindWorker):
+            self._logView.findCommitAsync(param)
+        return found
+
+    def testFindResultFollowsCommitWhenNewerBatchArrives(self):
+        c1 = self._commit("a", 10)
+        c2 = self._commit("b", 20)
+        self._emit([c1, c2])
+
+        _FakeFindWorker.matches = {c1.sha1}
+        _FakeFindWorker.deferResults = False
+        found = self._startFind("commit a")
+        self.assertEqual([0], found)
+
+        # two newer rows are inserted above the found commit (now row 2)
+        self._emit([self._commit("c", 0), self._commit("d", 5)])
+        self.assertIs(c1, self._logView.data[2])
+
+        self.assertEqual([2], self._logView._finder.findResult)
+
+        # "find next" from the top must land on the matched commit's row
+        found.clear()
+        param = FindParameter(range(0, self._logView.getCount()), "commit a",
+                              FindField.AddOrDel, FIND_EXTACT)
+        with patch("qgitc.difffinder.FindWorker", _FakeFindWorker):
+            self._logView.findCommitAsync(param)
+        self.assertEqual([2], found)
+        self.assertIs(c1, self._logView.data[found[0]])
+
+    def testInFlightFindResultUsesShiftedRow(self):
+        c1 = self._commit("a", 10)
+        c2 = self._commit("b", 20)
+        self._emit([c1, c2])
+
+        _FakeFindWorker.matches = {c2.sha1}
+        _FakeFindWorker.deferResults = True
+        found = self._startFind("commit b")
+        self.assertEqual(1, len(_FakeFindWorker.pending))
+
+        # the rows shift before git reports the match
+        self._emit([self._commit("c", 0)])
+        self.assertIs(c2, self._logView.data[2])
+
+        worker, sha1s = _FakeFindWorker.pending[0]
+        with patch("qgitc.difffinder.FindWorker", _FakeFindWorker):
+            worker.report(sha1s)
+        _FakeFindWorker.deferResults = False
+
+        self.assertEqual([2], self._logView._finder.findResult)
+        self.assertEqual([2], found)
+
+    def testFindResultFollowsCommitWhenLocalRowsAreInserted(self):
+        c1 = self._commit("a", 10)
+        self._emit([c1])
+
+        _FakeFindWorker.matches = {c1.sha1}
+        _FakeFindWorker.deferResults = False
+        found = self._startFind("commit a")
+        self.assertEqual([0], found)
+
+        lcc = self._localCommit(Git.LCC_SHA1)
+        luc = self._localCommit(Git.LUC_SHA1)
+        self._logView._LogView__onLocalChangesAvailable(lcc, luc)
+
+        self.assertEqual([2], self._logView._finder.findResult)
+        self.assertEqual(2, self._logView.findCommitIndex(c1.sha1))
 
 
 class TestLogViewRepoTags(TestBase):

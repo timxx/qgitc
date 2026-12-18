@@ -1540,6 +1540,10 @@ class LogView(QAbstractScrollArea, CommitSource):
             # shift by pinned to match self.data which has pinned prepended
             shifted = [p + pinned for p in insertPositions] if insertPositions else None
 
+            # Find results are row indexes too; they must follow their commits
+            # while newer batches stream in above them.
+            self._finder.remapIndices(shifted)
+
             if shifted and self.curIdx != -1:
                 self.curIdx = LogView._remapIndex(
                     self.curIdx, shifted)
@@ -1678,6 +1682,7 @@ class LogView(QAbstractScrollArea, CommitSource):
         self.delayUpdateParents = False
         hasLCC = lccCommit.isValid()
         hasLUC = lucCommit.isValid()
+        insertedRows = 0
 
         if hasLCC:
             lccCommit.comments = self.tr(
@@ -1693,6 +1698,7 @@ class LogView(QAbstractScrollArea, CommitSource):
             else:
                 self.data.insert(0, lccCommit)
                 shiftIndices = True
+                insertedRows += 1
             parent_sha1 = lccCommit.sha1
             self.delayUpdateParents = len(lccCommit.parents) == 0
 
@@ -1720,6 +1726,7 @@ class LogView(QAbstractScrollArea, CommitSource):
             else:
                 self.data.insert(0, lucCommit)
                 shiftIndices = True
+                insertedRows += 1
             self.delayUpdateParents = self.delayUpdateParents or len(
                 lucCommit.parents) == 0
 
@@ -1733,6 +1740,9 @@ class LogView(QAbstractScrollArea, CommitSource):
                 if shiftIndices:
                     self.selectedIndices = {
                         i + 1 for i in self.selectedIndices}
+
+        if insertedRows:
+            self._finder.remapIndices([0] * insertedRows)
 
         # FIXME: modified the graphs directly
         if self.graphs and (hasLUC or hasLCC) and not self.delayUpdateParents:
