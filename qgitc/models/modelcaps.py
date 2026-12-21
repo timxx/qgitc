@@ -21,6 +21,12 @@ KnownModelCapabilities = {
     "glm-5.1": AiModelCapabilities(
         context_window=204800, max_output_tokens=131072, tool_calls=True
     ),
+    "glm-5.3": AiModelCapabilities(
+        context_window=1048576, max_output_tokens=131072, tool_calls=True
+    ),
+    "glm-5.4": AiModelCapabilities(
+        context_window=1048576, max_output_tokens=131072, tool_calls=True
+    ),
     "glm-5v-turbo": AiModelCapabilities(
         context_window=200000, max_output_tokens=131072, tool_calls=True
     ),
@@ -52,6 +58,9 @@ KnownModelCapabilities = {
         context_window=128000, max_output_tokens=64000, tool_calls=True
     ),
     "deepseek-v4-flash": AiModelCapabilities(
+        context_window=1000000, max_output_tokens=384000, tool_calls=True
+    ),
+    "deepseek-v4.1-flash": AiModelCapabilities(
         context_window=1000000, max_output_tokens=384000, tool_calls=True
     ),
     "deepseek-v4-pro": AiModelCapabilities(
