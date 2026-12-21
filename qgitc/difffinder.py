@@ -32,13 +32,22 @@ class FindWorker(QtStreamingProcess):
         super().__init__(parent)
         self._submodule = submodule
         self._result = []
-        self._dataFragment = None
+        self._dataFragment = b""
         self.dataAvailable.connect(self._parseData)
+        self.finished.connect(self._flushData)
 
     def find(self, sha1s: List[str], param: FindParameter, filterPath: List[str] = None):
         assert len(sha1s) > 0
 
-        args = ["diff-tree", "-r", "-s", "-m", "--stdin"]
+        # DiffFinder shows merges with --cc (the combined diff against every
+        # parent).  -m reports a merge whenever the change differs from *any*
+        # parent, including side-only changes that the combined diff hides.
+        # --raw is needed to tell a real --cc pickaxe match from a merge that
+        # merely has a combined diff; the latter still prints its commit id.
+        args = ["diff-tree", "-r", "--root", "--raw", "--stdin",
+                "--pretty=format:%x00%H"]
+        if Git.supportsCC():
+            args.append("--cc")
         if param.field == FindField.AddOrDel:
             args.append("-S" + param.pattern)
             if param.flag == FIND_REGEXP:
@@ -79,25 +88,28 @@ class FindWorker(QtStreamingProcess):
         self.closeStdin()
 
     def _parseData(self, data: bytes):
-        if self._dataFragment:
-            fullData = self._dataFragment
-            fullData += data
-            self._dataFragment = None
-        else:
-            fullData = data
+        fullData = self._dataFragment + data
+        records = fullData.split(b"\x00")
+        self._dataFragment = records.pop()
+        for record in records:
+            self._parseRecord(record)
 
-        # full sha1 length + newline
-        if len(fullData) < 41:
-            self._dataFragment = fullData
+    def _flushData(self):
+        if not self._dataFragment:
             return
+        record = self._dataFragment
+        self._dataFragment = b""
+        self._parseRecord(record)
 
-        parts = fullData.rstrip(b'\n').split(b'\n')
-        if len(parts[-1]) < 40:
-            self._dataFragment = parts[-1]
-            parts.pop()
-
-        if parts:
-            self.resultAvailable.emit([p.decode("utf-8") for p in parts])
+    def _parseRecord(self, record: bytes):
+        lines = record.strip(b"\n").split(b"\n")
+        if len(lines[0]) != 40:
+            return
+        # A merge with a combined diff but no pickaxe match consists only of
+        # the marker and commit id (plus maybe a blank line).
+        if not any(lines[1:]):
+            return
+        self.resultAvailable.emit([lines[0].decode("utf-8")])
 
 
 class DiffFinder(QObject):

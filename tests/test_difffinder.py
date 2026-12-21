@@ -52,6 +52,67 @@ class TestFindWorker(TestBase):
     def createSubRepo(self):
         return True
 
+    def _writeFile(self, name, content):
+        with open(name, "w", encoding="utf-8") as f:
+            f.write(content)
+
+    def _find(self, sha1s, pattern, field):
+        worker = FindWorker(".")
+        spyResult = QSignalSpy(worker.resultAvailable)
+        spyFinished = QSignalSpy(worker.finished)
+
+        param = FindParameter(range(0, len(sha1s)), pattern,
+                              field, FIND_EXTACT)
+        worker.find(sha1s, param)
+        self.wait(10000, lambda: spyFinished.count() == 0)
+        self.assertEqual(spyFinished.count(), 1)
+        self.assertEqual(spyFinished.at(0)[0], 0)
+
+        found = []
+        for i in range(spyResult.count()):
+            found.extend(spyResult.at(i)[0])
+        return found
+
+    def testMergeSearchOnlyMatchesVisibleCombinedDiff(self):
+        sideOnlyToken = "SideOnlyMergeToken"
+        conflictToken = "ConflictResolvedToken"
+
+        Git.checkOutput(["checkout", "-b", "side"])
+        self._writeFile("conflict.txt", "base\nside\n")
+        self._writeFile("sideOnly.txt", sideOnlyToken + "\n")
+        Git.addFiles(repoDir=self.gitDir.name,
+                     files=["conflict.txt", "sideOnly.txt"])
+        Git.commit("Side change", repoDir=self.gitDir.name)
+        sideSha1 = Git.checkOutput(
+            ["rev-parse", "HEAD"], text=True).strip()
+
+        Git.checkOutput(["checkout", "main"])
+        self._writeFile("conflict.txt", "base\nmain\n")
+        Git.addFiles(repoDir=self.gitDir.name, files=["conflict.txt"])
+        Git.commit("Main change", repoDir=self.gitDir.name)
+
+        Git.checkOutput(["merge", "--no-commit", "side"])
+        self._writeFile("conflict.txt", "base\n" + conflictToken + "\n")
+        Git.addFiles(repoDir=self.gitDir.name, files=["conflict.txt"])
+        Git.commit("Resolve conflict", repoDir=self.gitDir.name)
+        mergeSha1 = Git.checkOutput(
+            ["rev-parse", "HEAD"], text=True).strip()
+
+        sha1s = self._revList()
+        for field in (FindField.AddOrDel, FindField.Changes):
+            with self.subTest(field=field):
+                sideOnlyFound = self._find(sha1s, sideOnlyToken, field)
+                self.assertIn(sideSha1, sideOnlyFound)
+                self.assertNotIn(
+                    mergeSha1, sideOnlyFound,
+                    "merge reported for a change that its combined diff "
+                    "does not show")
+
+                conflictFound = self._find(sha1s, conflictToken, field)
+                self.assertIn(
+                    mergeSha1, conflictFound,
+                    "conflict resolution made in the merge was not found")
+
     def _revList(self, *paths):
         args = ["rev-list", "HEAD"]
         if paths:
