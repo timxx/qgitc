@@ -7,7 +7,7 @@ diff_begin_re = re.compile(r"^@{2,}( (\+|\-)[0-9]+(,[0-9]+)?)+ @{2,}")
 diff_begin_bre = re.compile(rb"^@{2,}( (\+|\-)[0-9]+(,[0-9]+)?)+ @{2,}")
 
 submodule_re = re.compile(
-    rb"^Submodule (.*) [a-z0-9]{7,}\.{2,3}[a-z0-9]{7,}.*$")
+    rb"^Submodule (.*) ([0-9a-f]{7,})\.{2,3}([0-9a-f]{7,}).*$")
 
 diff_encoding = "utf-8"
 

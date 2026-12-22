@@ -614,3 +614,59 @@ class TestDiffFetcherBugHunting(unittest.TestCase):
         self.assertIsNotNone(fileItems)
         self.assertIn('test/submodule', fileItems)
         self.assertEqual(fileItems['test/submodule'].state, FileState.Added)
+
+    def test_modified_submodule_state_is_modified(self):
+        """A submodule pointer update has no diff --git header to mark it."""
+        diff_data = b'\x00'.join([
+            b'Submodule 3rdparty/sandbox 49a6124...04ddb87 '
+            b'(commits not present)',
+            b'\x00'
+        ])
+
+        _, fileItems = self._parse(diff_data)
+
+        self.assertIn('3rdparty/sandbox', fileItems)
+        self.assertEqual(
+            fileItems['3rdparty/sandbox'].state, FileState.Modified)
+
+    def test_deleted_submodule_state_is_deleted(self):
+        diff_data = b'\x00'.join([
+            b'Submodule 3rdparty/sandbox 04ddb87...0000000 '
+            b'(submodule deleted)',
+            b'\x00'
+        ])
+
+        _, fileItems = self._parse(diff_data)
+
+        self.assertIn('3rdparty/sandbox', fileItems)
+        self.assertEqual(
+            fileItems['3rdparty/sandbox'].state, FileState.Deleted)
+
+    def test_submodule_state_does_not_depend_on_summary_text(self):
+        """Zero object IDs are the actual add/delete signal in Git output."""
+        cases = [
+            (b'Submodule added/sub 0000000...abcdef0 (future annotation)',
+             'added/sub', FileState.Added),
+            (b'Submodule removed/sub abcdef0...0000000 (future annotation)',
+             'removed/sub', FileState.Deleted),
+            (b'Submodule updated/sub abcdef0..1234567 (rewind):',
+             'updated/sub', FileState.Modified),
+        ]
+
+        for line, path, state in cases:
+            with self.subTest(path=path):
+                _, fileItems = self._parse(
+                    b'\x00'.join([line, b'\x00']))
+                self.assertEqual(fileItems[path].state, state)
+
+    def test_submodule_with_two_null_ids_stays_normal(self):
+        """An unclassifiable header must not be painted as Modified."""
+        diff_data = b'\x00'.join([
+            b'Submodule 3rdparty/sandbox 0000000...0000000 (unknown)',
+            b'\x00'
+        ])
+
+        _, fileItems = self._parse(diff_data)
+
+        self.assertEqual(
+            fileItems['3rdparty/sandbox'].state, FileState.Normal)

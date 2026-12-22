@@ -124,9 +124,21 @@ class DiffFetcher(DataFetcher):
                 lineItems.append((DiffType.File, submodule))
                 submoduleStr = submodule.decode(diff_encoding)
                 fileItems[submoduleStr] = FileInfo(self._row)
-                if b"(new submodule)" in line:
-                    fileItems[submoduleStr].state = FileState.Added
-                    self._fileStates[submoduleStr] = FileState.Added
+                oldOid = match.group(2)
+                newOid = match.group(3)
+                oldIsNull = not oldOid.strip(b"0")
+                newIsNull = not newOid.strip(b"0")
+                if oldIsNull and newIsNull:
+                    state = FileState.Normal
+                elif oldIsNull:
+                    state = FileState.Added
+                elif newIsNull:
+                    state = FileState.Deleted
+                else:
+                    state = FileState.Modified
+                if state != FileState.Normal:
+                    fileItems[submoduleStr].state = state
+                    self._fileStates[submoduleStr] = state
                 self._row += 1
 
                 lineItems.append((DiffType.FileInfo, line))
