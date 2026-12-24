@@ -255,6 +255,9 @@ class LogsFetcherQProcessWorker(LogsFetcherWorkerBase):
 
     def _onFetchNormalLogsFinished(self):
         fetcher = self.sender()
+        if fetcher not in self._fetchers:
+            logger.debug("Ignoring finish from unregistered fetcher: %s", fetcher)
+            return
         self._fetchers.remove(fetcher)
         # Do NOT call fetcher.deleteLater() here: the DeferredDelete would be
         # processed by this thread's event loop with the GIL released, and
@@ -281,8 +284,8 @@ class LogsFetcherQProcessWorker(LogsFetcherWorkerBase):
             lcFetcher = LocalChangesFetcher(self._branchDir, False)
             lcFetcher.finished.connect(self._onFetchFinished)
             self._fetchers.append(lcFetcher)
-            lcFetcher.fetch()
             self._localChangesTotal = 1
+            lcFetcher.fetch()
 
         fetcher = LogsFetcherImpl()
         fetcher.logsAvailable.connect(
@@ -294,7 +297,10 @@ class LogsFetcherQProcessWorker(LogsFetcherWorkerBase):
         fetcher.fetch(*self._args)
 
         self._startPump()
-        self._eventLoop.exec()
+        # Every fetcher may have finished synchronously inside fetch(); a
+        # quit() issued before exec() is lost, so don't enter the loop then.
+        if self._fetchers:
+            self._eventLoop.exec()
         self._stopPump()
         self._retireEventLoop()
 
@@ -360,6 +366,9 @@ class LogsFetcherQProcessWorker(LogsFetcherWorkerBase):
             return
 
         fetcher = self.sender()
+        if fetcher not in self._fetchers:
+            logger.debug("Ignoring finish from unregistered fetcher: %s", fetcher)
+            return
         self._fetchers.remove(fetcher)
         # Do NOT deleteLater() here — see the comment in
         # _onFetchNormalLogsFinished. Released in the GUI thread instead.
@@ -403,6 +412,7 @@ class LogsFetcherQProcessWorker(LogsFetcherWorkerBase):
         # but local changes get priority for the limited fetcher slots so
         # they appear at the top of the list as early as possible.
         if self.needLocalChanges():
+            self._localChangesTotal = len(submodules)
             for submodule in submodules:
                 if self.isInterruptionRequested():
                     self._clearFetcher()
@@ -414,11 +424,10 @@ class LogsFetcherQProcessWorker(LogsFetcherWorkerBase):
                 fetcher.finished.connect(self._onFetchFinished)
 
                 if len(self._fetchers) < MAX_QUEUE_SIZE:
-                    fetcher.fetch()
                     self._fetchers.append(fetcher)
+                    fetcher.fetch()
                 else:
                     self._queueTasks.append(fetcher)
-            self._localChangesTotal = len(submodules)
 
         for submodule in submodules:
             if self.isInterruptionRequested():
@@ -444,7 +453,8 @@ class LogsFetcherQProcessWorker(LogsFetcherWorkerBase):
             return
 
         self._startPump()
-        self._eventLoop.exec()
+        if self._fetchers:
+            self._eventLoop.exec()
         self._stopPump()
 
         logger.debug("fetch elapsed: %fs, localChangesEmitted=%s",

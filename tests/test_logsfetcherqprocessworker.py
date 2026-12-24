@@ -1,4 +1,6 @@
 import os
+import sys
+from contextlib import contextmanager
 from typing import List
 from unittest.mock import patch
 
@@ -13,6 +15,22 @@ from qgitc.logsfetcherqprocessworker import (
     LogsFetcherQProcessWorker,
 )
 from tests.base import TestBase
+
+
+@contextmanager
+def captureSlotExceptions():
+    """Collect exceptions that PySide6 routes to sys.excepthook."""
+    exceptions = []
+
+    def hook(*args):
+        exceptions.append(args)
+
+    originalHook = sys.excepthook
+    sys.excepthook = hook
+    try:
+        yield exceptions
+    finally:
+        sys.excepthook = originalHook
 
 
 class TestLogsFetcherQProcessWorker(TestBase):
@@ -331,3 +349,138 @@ class TestLogsFetcherQProcessWorker(TestBase):
         finally:
             gc.set_threshold(*oldThresholds)
             gc.collect()
+
+    def testIgnoreFinishFromUnregisteredFetcher(self):
+        """A late finish must not remove a fetcher that is not registered.
+
+        Starting a fetcher that failed synchronously (e.g. QProcess
+        FailedToStart in 7.5.1) emitted `finished` before the fetcher was
+        appended to `_fetchers`, raising
+        `ValueError: list.remove(x): x not in list`.
+        """
+        worker = LogsFetcherQProcessWorker(
+            ["."], self.gitDir.name, False, "main", None)
+        fetcher = LocalChangesFetcher(self.gitDir.name, True)
+        fetcher.finished.connect(worker._onFetchFinished)
+        spyLocalChanges = QSignalSpy(worker.localChangesAvailable)
+
+        with captureSlotExceptions() as exceptions:
+            fetcher.finished.emit()
+
+        self.assertEqual(exceptions, [])
+        self.assertEqual(len(worker._fetchers), 0)
+        self.assertEqual(len(worker._finishedFetchers), 0)
+        self.assertEqual(worker._localChangesDone, 0)
+        self.assertEqual(spyLocalChanges.count(), 0)
+
+    def testIgnoreDuplicateFinish(self):
+        """A fetcher that finishes twice must be processed only once."""
+        worker = LogsFetcherQProcessWorker(
+            ["."], self.gitDir.name, False, "main", None)
+        fetcher = LocalChangesFetcher(self.gitDir.name, True)
+        fetcher.finished.connect(worker._onFetchFinished)
+        worker._fetchers.append(fetcher)
+        worker._localChangesTotal = 1
+        spyLocalChanges = QSignalSpy(worker.localChangesAvailable)
+
+        with captureSlotExceptions() as exceptions:
+            fetcher.finished.emit()
+            fetcher.finished.emit()
+
+        self.assertEqual(exceptions, [])
+        self.assertEqual(worker._localChangesDone, 1)
+        self.assertEqual(len(worker._finishedFetchers), 1)
+        self.assertEqual(spyLocalChanges.count(), 1)
+
+    def testCompositeRegistersFetcherBeforeStart(self):
+        """Composite fetchers must be tracked before fetch() can finish.
+
+        A fetcher whose start fails synchronously emits `finished` inside
+        fetch(); it must already be in `_fetchers`. Also, once everything
+        finished synchronously, exec() must not be called: a QEventLoop.quit()
+        issued before exec() is lost and exec() would block forever.
+        """
+        class FakeEventLoop:
+            instance = None
+
+            def __init__(self):
+                self.execCalled = False
+                FakeEventLoop.instance = self
+
+            def exec(self):
+                self.execCalled = True
+
+            def quit(self):
+                pass
+
+        worker = LogsFetcherQProcessWorker(
+            ["."], self.gitDir.name, False, "main", None)
+        started = []
+
+        def fakeLocalFetch(fetcher):
+            started.append(("local", fetcher in worker._fetchers))
+            fetcher.finished.emit()
+
+        def fakeLogsFetch(fetcher, *args):
+            started.append(("logs", fetcher in worker._fetchers))
+            fetcher.fetchFinished.emit(0)
+
+        with captureSlotExceptions() as exceptions, \
+                patch("qgitc.logsfetcherqprocessworker.QEventLoop", FakeEventLoop), \
+                patch.object(LocalChangesFetcher, "fetch", fakeLocalFetch), \
+                patch.object(LogsFetcherImpl, "fetch", fakeLogsFetch):
+            worker._fetchComposite()
+
+        self.assertEqual(exceptions, [])
+        self.assertEqual(started, [("local", True), ("logs", True)])
+        self.assertFalse(FakeEventLoop.instance.execCalled)
+        self.assertEqual(worker._localChangesDone, 1)
+        self.assertEqual(len(worker._fetchers), 0)
+        worker.releaseFinishedFetchers()
+
+    def testNormalRegistersFetcherBeforeStart(self):
+        """Normal-mode fetchers must also be tracked before fetch() starts.
+
+        Everything finishing synchronously inside fetch() must not make
+        exec() block forever on an already-lost quit().
+        """
+        class FakeEventLoop:
+            instance = None
+
+            def __init__(self):
+                self.execCalled = False
+                FakeEventLoop.instance = self
+
+            def exec(self):
+                self.execCalled = True
+
+            def quit(self):
+                pass
+
+        worker = LogsFetcherQProcessWorker(
+            None, self.gitDir.name, False, "main", None)
+        started = []
+        spyFinished = QSignalSpy(worker.fetchFinished)
+        spyLocalChanges = QSignalSpy(worker.localChangesAvailable)
+
+        def fakeLocalFetch(fetcher):
+            started.append(("local", fetcher in worker._fetchers))
+            fetcher.finished.emit()
+
+        def fakeLogsFetch(fetcher, *args):
+            started.append(("logs", fetcher in worker._fetchers))
+            fetcher.fetchFinished.emit(0)
+
+        with captureSlotExceptions() as exceptions, \
+                patch("qgitc.logsfetcherqprocessworker.QEventLoop", FakeEventLoop), \
+                patch.object(LocalChangesFetcher, "fetch", fakeLocalFetch), \
+                patch.object(LogsFetcherImpl, "fetch", fakeLogsFetch):
+            worker._fetchNormal()
+
+        self.assertEqual(exceptions, [])
+        self.assertEqual(started, [("local", True), ("logs", True)])
+        self.assertFalse(FakeEventLoop.instance.execCalled)
+        self.assertEqual(spyLocalChanges.count(), 1)
+        self.assertEqual(spyFinished.count(), 1)
+        self.assertEqual(len(worker._fetchers), 0)
+        worker.releaseFinishedFetchers()
