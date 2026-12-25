@@ -118,7 +118,7 @@ class RepositoryDiscovery:
 
         submodules = []
         # some projects may not use submodule or subtree
-        maxLevel = 5 + self._repoDir.count(os.path.sep)
+        maxLevel = 6 + self._repoDir.count(os.path.sep)
         for root, subdirs, files in os.walk(self._repoDir, topdown=True):
             if self._cancelled():
                 return []
