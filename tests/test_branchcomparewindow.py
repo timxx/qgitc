@@ -1,6 +1,12 @@
-from PySide6.QtCore import QModelIndex, QPoint
+import os
+
+from PySide6.QtCore import QItemSelectionModel, QModelIndex, QPoint
+from PySide6.QtGui import QColor, QImage
+from PySide6.QtTest import QSignalSpy
 
 from qgitc.branchcomparewindow import FileStatusEvent
+from qgitc.gitutils import Git
+from qgitc.imagediff import ImageDiffLine
 from qgitc.windowtype import WindowType
 from tests.base import TestBase
 
@@ -67,3 +73,121 @@ class TestBranchCompareWindow(TestBase):
         event = FileStatusEvent("file.txt", "repo", "M")
         result = self.window.event(event)
         self.assertTrue(result)
+
+
+class TestBranchCompareWindowImageDiff(TestBase):
+
+    def setUp(self):
+        super().setUp()
+        self.window = self.app.getWindow(WindowType.BranchCompareWindow)
+        self.window.show()
+        self.processEvents()
+
+    def tearDown(self):
+        self.window.close()
+        self.processEvents()
+        super().tearDown()
+
+    def _writeImage(self, color):
+        image = QImage(12, 8, QImage.Format_ARGB32)
+        image.fill(color)
+        self.assertTrue(image.save(os.path.join(self.gitDir.name,
+                                                "image.png")))
+
+    def _commitImage(self, color, message):
+        self._writeImage(color)
+        Git.addFiles(repoDir=self.gitDir.name, files=["image.png"])
+        Git.commit(message, repoDir=self.gitDir.name)
+
+    def _prepareBranches(self):
+        self._commitImage(QColor(0, 255, 0), "base image")
+        Git.checkOutput(["checkout", "-b", "feature"],
+                        repoDir=self.gitDir.name)
+        self._commitImage(QColor(255, 0, 0), "red image")
+        self._commitImage(QColor(0, 0, 255), "blue image")
+        Git.checkOutput(["checkout", "main"], repoDir=self.gitDir.name)
+
+    def _imageLines(self):
+        return [line for line in
+                self.window.ui.diffViewer._textLines.values()
+                if isinstance(line, ImageDiffLine)]
+
+    def _imagesReady(self):
+        lines = self._imageLines()
+        return bool(lines) and all(not line._loading for line in lines)
+
+    def _showBranchDiff(self):
+        self.window.compareBranches(baseBranch="main",
+                                    targetBranch="feature")
+        self.wait(10000, lambda: self.window._filesModel.rowCount() == 0)
+        self.processEvents()
+        self.assertEqual(1, self.window._filesModel.rowCount())
+        spy = QSignalSpy(self.window._diffFetcher.fetchFinished)
+        logSpy = QSignalSpy(
+            self.window.ui.commitPanel.logView.fetcher.fetchFinished)
+        lvFiles = self.window.ui.lvFiles
+        lvFiles.selectionModel().setCurrentIndex(
+            lvFiles.model().index(0, 0),
+            QItemSelectionModel.ClearAndSelect)
+        self.processEvents()
+        self.wait(10000, lambda: spy.count() == 0)
+        self.assertGreater(spy.count(), 0)
+        self.wait(10000, lambda: logSpy.count() == 0)
+        self.assertGreater(logSpy.count(), 0)
+        return lvFiles
+
+    def test_branch_diff_shows_image_preview(self):
+        self._prepareBranches()
+
+        self._showBranchDiff()
+        self.wait(5000, lambda: not self._imagesReady())
+
+        lines = self._imageLines()
+        self.assertEqual(1, len(lines))
+        self.assertTrue(lines[0].hasBothImages())
+        self.assertEqual(lines[0]._oldImage.pixelColor(0, 0),
+                         QColor(0, 255, 0))
+        self.assertEqual(lines[0]._newImage.pixelColor(0, 0),
+                         QColor(0, 0, 255))
+
+    def test_branch_diff_shows_added_image_preview(self):
+        Git.checkOutput(["checkout", "-b", "feature"],
+                        repoDir=self.gitDir.name)
+        self._commitImage(QColor(0, 0, 255), "add image")
+        Git.checkOutput(["checkout", "main"], repoDir=self.gitDir.name)
+
+        self._showBranchDiff()
+        self.wait(5000, lambda: not self._imagesReady())
+
+        lines = self._imageLines()
+        self.assertEqual(1, len(lines))
+        self.assertTrue(self._imagesReady())
+        self.assertTrue(lines[0]._isAdded)
+        self.assertIsNone(lines[0]._oldImage)
+        self.assertIsNotNone(lines[0]._newImage)
+        self.assertEqual(lines[0]._newImage.pixelColor(0, 0),
+                         QColor(0, 0, 255))
+
+    def test_commit_diff_shows_image_preview(self):
+        self._prepareBranches()
+
+        self._showBranchDiff()
+        self.wait(5000, lambda: not self._imagesReady())
+        self.assertTrue(self._imagesReady())
+        logView = self.window.ui.commitPanel.logView
+        self.wait(10000, lambda: (logView.getCount() == 0 or
+                                  logView.fetcher.isLoading()))
+        self.assertGreater(logView.getCount(), 0)
+        spy = QSignalSpy(self.window._diffFetcher.fetchFinished)
+        logView.setCurrentIndex(0)
+        self.wait(10000, lambda: spy.count() == 0)
+        self.assertGreater(spy.count(), 0)
+        self.wait(5000, lambda: not self._imagesReady())
+
+        lines = self._imageLines()
+        self.assertEqual(1, len(lines))
+        self.assertTrue(lines[0].hasBothImages())
+        self.assertEqual(lines[0]._oldImage.pixelColor(0, 0),
+                         QColor(255, 0, 0))
+        self.assertEqual(lines[0]._newImage.pixelColor(0, 0),
+                         QColor(0, 0, 255))

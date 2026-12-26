@@ -30,6 +30,7 @@ from qgitc.events import ShowCommitEvent
 from qgitc.filestatus import StatusFileItemDelegate, StatusFileListModel
 from qgitc.findconstants import FindFlags
 from qgitc.gitutils import Git
+from qgitc.imagediff import ImageDiffController
 from qgitc.statewindow import StateWindow
 from qgitc.submoduleexecutor import SubmoduleExecutor
 from qgitc.ui_branchcomparewindow import Ui_BranchCompareWindow
@@ -78,6 +79,8 @@ class BranchCompareWindow(StateWindow):
             self._onDiffAvailable)
         self._diffFetcher.fetchFinished.connect(
             self._onDiffFetchFinished)
+        self._imageDiffs = ImageDiffController(
+            self.ui.diffViewer, self._diffFetcher, self)
 
         self._diffSpinnerDelayTimer = QTimer(self)
         self._diffSpinnerDelayTimer.setSingleShot(True)

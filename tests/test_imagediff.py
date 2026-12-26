@@ -199,6 +199,19 @@ class ImageDiffTest(TestBase):
         self.assertEqual(pair.newImage.pixelColor(0, 0), QColor(0, 0, 255))
         self.assertNotEqual(first, second)
 
+    def test_load_image_pair_from_revision_range(self):
+        base = self._commitImage("image.png", QColor(0, 255, 0), "add image")
+        tip = self._commitImage("image.png", QColor(0, 0, 255),
+                                "update image")
+
+        pair = loadImagePair(self._request(f"{base}..{tip}"))
+
+        self.assertEqual(pair.error, "")
+        self.assertIsNotNone(pair.oldImage)
+        self.assertIsNotNone(pair.newImage)
+        self.assertEqual(pair.oldImage.pixelColor(0, 0), QColor(0, 255, 0))
+        self.assertEqual(pair.newImage.pixelColor(0, 0), QColor(0, 0, 255))
+
     def test_load_image_pair_for_untracked_file(self):
         path = os.path.join(self.gitDir.name, "untracked.png")
         _makeImage(path, QColor(0, 255, 0))

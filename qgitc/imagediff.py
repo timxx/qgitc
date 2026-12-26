@@ -142,6 +142,15 @@ def _readLocalFile(path: str) -> Optional[bytes]:
         return f.read()
 
 
+def _splitRevisionRange(rev: Optional[str]):
+    if not rev or "..." in rev:
+        return None
+    left, separator, right = rev.partition("..")
+    if not separator or not left or not right or ".." in right:
+        return None
+    return left, right
+
+
 def _readOldSide(request: ImageRequest) -> Optional[bytes]:
     if request.sha1 is None:
         # Untracked file: there is no old side.
@@ -156,6 +165,12 @@ def _readOldSide(request: ImageRequest) -> Optional[bytes]:
             return None
         return _readGitBlob(request.cwd, oldRev + ":" + request.oldRevPath)
 
+    revisionRange = _splitRevisionRange(request.sha1)
+    if revisionRange:
+        # Revision range (e.g. a branch diff): the old side is its start.
+        return _readGitBlob(request.cwd,
+                            revisionRange[0] + ":" + request.oldRevPath)
+
     # A normal commit is compared with its first parent. For a root commit
     # the revision does not resolve and the old side is simply absent.
     return _readGitBlob(request.cwd,
@@ -167,6 +182,11 @@ def _readNewSide(request: ImageRequest) -> Optional[bytes]:
         return _readLocalFile(request.localPath)
     if request.sha1 == Git.LCC_SHA1:
         return _readGitBlob(request.cwd, ":" + request.revPath)
+    revisionRange = _splitRevisionRange(request.sha1)
+    if revisionRange:
+        # Revision range (e.g. a branch diff): the new side is its end.
+        return _readGitBlob(request.cwd,
+                            revisionRange[1] + ":" + request.revPath)
     return _readGitBlob(request.cwd, request.sha1 + ":" + request.revPath)
 
 
