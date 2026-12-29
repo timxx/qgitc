@@ -268,6 +268,23 @@ class TestPullCli(_CliTest):
             self.assertEqual(code, 0, output)
             self.assertTrue(os.path.isfile(os.path.join(root, "remote.txt")))
 
+    def testTerminalPreservesGitDiffstatColors(self):
+        with TemporaryDirectory() as tempDir:
+            origin, seeder = _seedOrigin(tempDir, "root")
+            root = _clone(origin, os.path.join(tempDir, "work"), tempDir)
+            _writeFile(seeder, "README.md", "# updated\n")
+            _git(["add", "README.md"], seeder)
+            _git(["commit", "-m", "update readme"], seeder)
+            _git(["push", "origin", "HEAD:refs/heads/main"], seeder)
+
+            with _colorEnv():
+                out = _TtyStream()
+                code = repocli.runPull(root, out=out)
+            output = out.getvalue()
+            self.assertEqual(code, 0, output)
+            self.assertIn("\x1b[32m+\x1b[m", output)
+            self.assertIn("\x1b[31m-\x1b[m", output)
+
 
 class TestPushCli(_CliTest):
 
@@ -429,7 +446,7 @@ class TestCliFailureOutput(unittest.TestCase):
         rawError = ("error: src refspec refs/heads/master does not match any\n"
                     "error: failed to push some refs to 'origin'\n")
 
-        def fakePush(unit, autoUpdate, isCancelled, onOutput):
+        def fakePush(unit, autoUpdate, isCancelled, onOutput, color=False):
             onOutput(rawError)
             return PUSH_STATUS_FAILED, \
                 "error: src refspec refs/heads/master does not match any " \
@@ -455,7 +472,7 @@ class TestCliFailureOutput(unittest.TestCase):
                         output)
 
     def testPushFailureWithoutOutputKeepsMessage(self):
-        def fakePush(unit, autoUpdate, isCancelled, onOutput):
+        def fakePush(unit, autoUpdate, isCancelled, onOutput, color=False):
             return PUSH_STATUS_FAILED, "boom"
 
         with mock.patch.object(repocli, "discoverRepositories",
@@ -516,7 +533,7 @@ class TestCliColor(unittest.TestCase):
                 self.assertFalse(repocli.supportsColor(_TtyStream()))
 
     def testPushedRepositoryPrefixIsColored(self):
-        def fakePush(unit, autoUpdate, isCancelled, onOutput):
+        def fakePush(unit, autoUpdate, isCancelled, onOutput, color=False):
             onOutput("To origin\n")
             return PUSH_STATUS_PUSHED, ""
 
@@ -535,10 +552,10 @@ class TestCliColor(unittest.TestCase):
         self.assertIn("\x1b[36m[fakeRepo]\x1b[0m To origin\n", output)
         self.assertNotIn("\x1b[31m", output)
         self.assertTrue(output.endswith(
-            "Finished: 1 repositories pushed.\n"), output)
+            "Finished: \x1b[32m1\x1b[0m repositories pushed.\n"), output)
 
     def testFailedPushOutputIsRed(self):
-        def fakePush(unit, autoUpdate, isCancelled, onOutput):
+        def fakePush(unit, autoUpdate, isCancelled, onOutput, color=False):
             onOutput("error: failed to push some refs\n")
             return PUSH_STATUS_FAILED, "error: failed to push some refs"
 
@@ -555,12 +572,15 @@ class TestCliColor(unittest.TestCase):
         output = out.getvalue()
         self.assertEqual(code, 1, output)
         self.assertIn(
-            "\x1b[31m[fakeRepo] error: failed to push some refs\x1b[0m\n",
+            "\x1b[36m[fakeRepo]\x1b[0m "
+            "\x1b[31merror: failed to push some refs\x1b[0m\n",
             output)
-        self.assertIn("\x1b[31m[fakeRepo] failed\x1b[0m\n", output)
-        self.assertNotIn("\x1b[36m", output)
+        self.assertIn(
+            "\x1b[36m[fakeRepo]\x1b[0m \x1b[31mfailed\x1b[0m\n", output)
+        self.assertTrue(output.endswith(
+            "Finished: 0 pushed, \x1b[31m1\x1b[0m failed.\n"), output)
 
-    def testFailedPullSummaryIsRed(self):
+    def testFailedPullBodyIsRedAndTagStaysCyan(self):
         def fakeUpdate(unit, strategy, isCancelled=None, onOutput=None,
                        **kwargs):
             return UPDATE_STATUS_FAILED, "boom"
@@ -575,7 +595,8 @@ class TestCliColor(unittest.TestCase):
             code = repocli.runPull("/tmp", out=out)
         output = out.getvalue()
         self.assertEqual(code, 1, output)
-        self.assertIn("\x1b[31m[fakeRepo] failed: boom\x1b[0m\n", output)
+        self.assertIn(
+            "\x1b[36m[fakeRepo]\x1b[0m \x1b[31mfailed: boom\x1b[0m\n", output)
 
     def testPullRepositoryTagsShareOneColor(self):
         def fakeUpdate(unit, strategy, isCancelled=None, onOutput=None,
@@ -624,7 +645,7 @@ class TestCliColor(unittest.TestCase):
         self.assertNotIn("[fakeRepo] up to date", output)
 
     def testPushSummaryLinesKeepRepositoryColor(self):
-        def fakePush(unit, autoUpdate, isCancelled, onOutput):
+        def fakePush(unit, autoUpdate, isCancelled, onOutput, color=False):
             return PUSH_STATUS_UPDATED_AND_PUSHED, ""
 
         with _colorEnv(), \
@@ -643,7 +664,7 @@ class TestCliColor(unittest.TestCase):
                       output)
 
     def testAbortedPushKeepsRepositoryColor(self):
-        def fakePush(unit, autoUpdate, isCancelled, onOutput):
+        def fakePush(unit, autoUpdate, isCancelled, onOutput, color=False):
             return PUSH_STATUS_ABORTED, ""
 
         with _colorEnv(), \
@@ -661,8 +682,9 @@ class TestCliColor(unittest.TestCase):
         self.assertIn("\x1b[36m[fakeRepo]\x1b[0m aborted\n", output)
 
     def testNonTerminalOutputHasNoAnsiEscapes(self):
-        def fakePush(unit, autoUpdate, isCancelled, onOutput):
-            onOutput("error: failed to push some refs\n")
+        def fakePush(unit, autoUpdate, isCancelled, onOutput, color=False):
+            self.assertFalse(color)
+            onOutput("\x1b[31merror:\x1b[m failed to push some refs\n")
             return PUSH_STATUS_FAILED, "error: failed to push some refs"
 
         with _colorEnv(), \
@@ -678,10 +700,54 @@ class TestCliColor(unittest.TestCase):
         output = out.getvalue()
         self.assertEqual(code, 1, output)
         self.assertNotIn("\x1b[", output)
+        self.assertIn("[fakeRepo] error: failed to push some refs\n", output)
         self.assertIn("[fakeRepo] failed\n", output)
 
+    def testTerminalPreservesGitColors(self):
+        def fakePush(unit, autoUpdate, isCancelled, onOutput, color=False):
+            self.assertTrue(color)
+            onOutput(" sample.txt | 2 \x1b[32m+\x1b[m\x1b[31m-\x1b[m\n")
+            return PUSH_STATUS_PUSHED, ""
+
+        with _colorEnv(), \
+                mock.patch.object(repocli, "discoverRepositories",
+                                  lambda rootDir: ["."]), \
+                mock.patch.object(repocli, "buildPushUnits",
+                                  lambda rootDir, repoPaths: [_FakeUnit()]), \
+                mock.patch.object(repocli, "inspectPushUnit",
+                                  lambda unit: (PUSH_STATUS_NEEDS_PUSH, 1)), \
+                mock.patch.object(repocli, "pushUnit", fakePush):
+            out = _TtyStream()
+            code = repocli.runPush("/tmp", out=out)
+        output = out.getvalue()
+        self.assertEqual(code, 0, output)
+        self.assertIn(
+            "\x1b[36m[fakeRepo]\x1b[0m "
+            " sample.txt | 2 \x1b[32m+\x1b[m\x1b[31m-\x1b[m\n", output)
+
+    def testGitColoredErrorUsesConsistentRedText(self):
+        def fakeUpdate(unit, strategy, isCancelled=None, onOutput=None,
+                       **kwargs):
+            self.assertTrue(kwargs["color"])
+            onOutput("\x1b[31merror:\x1b[m cannot pull with rebase\n")
+            return UPDATE_STATUS_FAILED, "error: cannot pull with rebase"
+
+        with _colorEnv(), \
+                mock.patch.object(repocli, "discoverRepositories",
+                                  lambda rootDir: ["."]), \
+                mock.patch.object(repocli, "buildUpdateUnits",
+                                  lambda rootDir, repoPaths: [_FakeUnit()]), \
+                mock.patch.object(repocli, "updateUnit", fakeUpdate):
+            out = _TtyStream()
+            code = repocli.runPull("/tmp", out=out)
+        output = out.getvalue()
+        self.assertEqual(code, 1, output)
+        self.assertIn(
+            "\x1b[36m[fakeRepo]\x1b[0m "
+            "\x1b[31merror: cannot pull with rebase\x1b[0m\n", output)
+
     def testOnlyErrorLinesAreRedWhileARepositoryRecovers(self):
-        def fakePush(unit, autoUpdate, isCancelled, onOutput):
+        def fakePush(unit, autoUpdate, isCancelled, onOutput, color=False):
             onOutput(" ! [rejected] main -> main (fetch first)\n"
                      "error: failed to push some refs\n"
                      "hint: Updates were rejected\n"
@@ -701,7 +767,8 @@ class TestCliColor(unittest.TestCase):
         output = out.getvalue()
         self.assertEqual(code, 0, output)
         self.assertIn(
-            "\x1b[31m[fakeRepo] error: failed to push some refs\x1b[0m\n",
+            "\x1b[36m[fakeRepo]\x1b[0m "
+            "\x1b[31merror: failed to push some refs\x1b[0m\n",
             output)
         self.assertIn(
             "\x1b[36m[fakeRepo]\x1b[0m hint: Updates were rejected\n",
@@ -710,6 +777,75 @@ class TestCliColor(unittest.TestCase):
             "\x1b[36m[fakeRepo]\x1b[0m "
             "Successfully rebased and updated refs/heads/main.\n",
             output)
+
+    def testFailedPullKeepsTagCyanAndOnlyErrorTextRed(self):
+        def fakeUpdate(unit, strategy, isCancelled=None, onOutput=None,
+                       **kwargs):
+            onOutput("error: cannot pull with rebase\n")
+            return UPDATE_STATUS_FAILED, "error: cannot pull with rebase"
+
+        with _colorEnv(), \
+                mock.patch.object(repocli, "discoverRepositories",
+                                  lambda rootDir: ["."]), \
+                mock.patch.object(repocli, "buildUpdateUnits",
+                                  lambda rootDir, repoPaths: [_FakeUnit()]), \
+                mock.patch.object(repocli, "updateUnit", fakeUpdate):
+            out = _TtyStream()
+            code = repocli.runPull("/tmp", out=out)
+        output = out.getvalue()
+        self.assertEqual(code, 1, output)
+        self.assertIn(
+            "\x1b[36m[fakeRepo]\x1b[0m "
+            "\x1b[31merror: cannot pull with rebase\x1b[0m\n", output)
+        self.assertIn(
+            "\x1b[36m[fakeRepo]\x1b[0m \x1b[31mfailed\x1b[0m\n", output)
+        self.assertTrue(output.endswith(
+            "Finished: 0 updated, \x1b[31m1\x1b[0m failed.\n"), output)
+
+    def testFinishedCountsUseSuccessAndFailureColors(self):
+        def fakeUpdate(unit, strategy, isCancelled=None, onOutput=None,
+                       **kwargs):
+            if unit.displayName == "ok":
+                return UPDATE_STATUS_UP_TO_DATE, ""
+            return UPDATE_STATUS_FAILED, "boom"
+
+        units = [_NamedUnit("ok"), _NamedUnit("bad")]
+        with _colorEnv(), \
+                mock.patch.object(repocli, "discoverRepositories",
+                                  lambda rootDir: ["."]), \
+                mock.patch.object(repocli, "buildUpdateUnits",
+                                  lambda rootDir, repoPaths: units), \
+                mock.patch.object(repocli, "updateUnit", fakeUpdate):
+            out = _TtyStream()
+            code = repocli.runPull("/tmp", out=out)
+        output = out.getvalue()
+        self.assertEqual(code, 1, output)
+        self.assertTrue(output.endswith(
+            "Finished: \x1b[32m1\x1b[0m updated, "
+            "\x1b[31m1\x1b[0m failed.\n"), output)
+
+    def testFailedPushFinishedCountsAreColored(self):
+        def fakePush(unit, autoUpdate, isCancelled, onOutput, color=False):
+            if unit.displayName == "ok":
+                return PUSH_STATUS_PUSHED, ""
+            return PUSH_STATUS_FAILED, "boom"
+
+        units = [_NamedUnit("ok"), _NamedUnit("bad")]
+        with _colorEnv(), \
+                mock.patch.object(repocli, "discoverRepositories",
+                                  lambda rootDir: ["."]), \
+                mock.patch.object(repocli, "buildPushUnits",
+                                  lambda rootDir, repoPaths: units), \
+                mock.patch.object(repocli, "inspectPushUnit",
+                                  lambda unit: (PUSH_STATUS_NEEDS_PUSH, 1)), \
+                mock.patch.object(repocli, "pushUnit", fakePush):
+            out = _TtyStream()
+            code = repocli.runPush("/tmp", out=out)
+        output = out.getvalue()
+        self.assertEqual(code, 1, output)
+        self.assertTrue(output.endswith(
+            "Finished: \x1b[32m1\x1b[0m pushed, "
+            "\x1b[31m1\x1b[0m failed.\n"), output)
 
 
 class TestCliEntryPoint(unittest.TestCase):

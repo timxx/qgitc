@@ -39,6 +39,7 @@ from qgitc.repoupdate import (
     UpdateCancelled,
     buildUpdateUnits,
     pullCommandArgs,
+    stripAnsi,
     updateUnit,
 )
 
@@ -62,6 +63,7 @@ def initGitForCli():
 
 _ANSI_RESET = "\x1b[0m"
 _ANSI_RED = "\x1b[31m"
+_ANSI_GREEN = "\x1b[32m"
 # one color for every repository tag; red is reserved for error lines
 _ANSI_REPO = "\x1b[36m"
 _ERROR_LINE_PATTERN = re.compile(
@@ -91,8 +93,8 @@ def supportsColor(stream) -> bool:
 class _Output:
     """Thread-safe writer that prefixes every output line with its repo.
 
-    On a color terminal every repository tag uses the same color, while error
-    lines are red. Without color support the output is plain text.
+    On a color terminal every repository tag is cyan, while error text is red.
+    Without color support the output is plain text.
     """
 
     def __init__(self, stream):
@@ -106,18 +108,26 @@ class _Output:
         # must not repeat the error lines that were just printed
         self._written = set()
 
+    @property
+    def color(self):
+        return self._color
+
     def _formatLine(self, name, text, isError=False):
+        plainText = stripAnsi(text)
         if not self._color:
-            return "[%s] %s" % (name, text)
+            return "[%s] %s" % (name, plainText)
+        tag = "%s[%s]%s" % (_ANSI_REPO, name, _ANSI_RESET)
         if isError:
-            return "%s[%s] %s%s" % (_ANSI_RED, name, text, _ANSI_RESET)
-        return "%s[%s]%s %s" % (_ANSI_REPO, name, _ANSI_RESET, text)
+            # Replace git's partial error coloring so the whole line is red
+            # without an embedded reset ending it halfway through.
+            return "%s %s%s%s" % (tag, _ANSI_RED, plainText, _ANSI_RESET)
+        return "%s %s" % (tag, text)
 
     def writeLine(self, name, text, key=None, isError=False):
         with self._lock:
             if key is not None:
                 self._written.add(key)
-            if _ERROR_LINE_PATTERN.search(text):
+            if _ERROR_LINE_PATTERN.search(stripAnsi(text)):
                 isError = True
             self._stream.write(
                 self._formatLine(name, text, isError) + "\n")
@@ -130,6 +140,25 @@ class _Output:
                 text = _ANSI_RED + text + _ANSI_RESET
             self._stream.write(text + "\n")
             self._stream.flush()
+
+    def _formatCount(self, count, color):
+        text = str(count)
+        if self._color and count > 0:
+            return "%s%s%s" % (color, text, _ANSI_RESET)
+        return text
+
+    def writeFinished(self, done, action, failed=None, skipped=0):
+        """Write the closing count, coloring successful and failed counts."""
+        doneText = self._formatCount(done, _ANSI_GREEN)
+        if failed is None:
+            text = "Finished: %s repositories %s." % (doneText, action)
+        else:
+            failedText = self._formatCount(failed, _ANSI_RED)
+            text = "Finished: %s %s, %s failed." % (
+                doneText, action, failedText)
+        if skipped:
+            text += " %d skipped." % skipped
+        self.writeSummary(text)
 
     def writeChunk(self, key, name, text):
         if not text:
@@ -144,7 +173,8 @@ class _Output:
                 line = rawLine.split("\r")[-1].rstrip()
                 if line:
                     self._written.add(key)
-                    isError = bool(_ERROR_LINE_PATTERN.search(line))
+                    isError = bool(
+                        _ERROR_LINE_PATTERN.search(stripAnsi(line)))
                     self._stream.write(
                         self._formatLine(name, line, isError) + "\n")
             self._stream.flush()
@@ -228,7 +258,7 @@ def runPull(rootDir, rebase=None, autostash=None, out=None, aborted=None):
 
         def action(unit, isCancelled, onOutput):
             return updateUnit(unit, None, isCancelled, onOutput,
-                              pullCommand=command)
+                              pullCommand=command, color=output.color)
 
         statuses = _runUnits(units, action, output, aborted,
                              UPDATE_STATUS_ABORTED, UPDATE_STATUS_FAILED)
@@ -277,13 +307,9 @@ def runPull(rootDir, rebase=None, autostash=None, out=None, aborted=None):
                             % (done, failed))
         return 130
     if failed:
-        output.writeSummary("Finished: %d updated, %d failed."
-                            % (done, failed), isError=True)
+        output.writeFinished(done, "updated", failed=failed)
         return 1
-    text = "Finished: %d repositories updated." % done
-    if skipped:
-        text += " %d skipped." % skipped
-    output.writeSummary(text)
+    output.writeFinished(done, "updated", skipped=skipped)
     return 0
 
 
@@ -309,7 +335,8 @@ def runPush(rootDir, autoUpdate=True, out=None, aborted=None):
             status, _count = inspectPushUnit(unit)
             if status == PUSH_STATUS_NO_NEED:
                 return PUSH_STATUS_NO_NEED, ""
-            return pushUnit(unit, autoUpdate, isCancelled, onOutput)
+            return pushUnit(unit, autoUpdate, isCancelled, onOutput,
+                            color=output.color)
 
         statuses = _runUnits(units, action, output, aborted,
                              PUSH_STATUS_ABORTED, PUSH_STATUS_FAILED)
@@ -359,13 +386,9 @@ def runPush(rootDir, autoUpdate=True, out=None, aborted=None):
                             % (done, failed))
         return 130
     if failed:
-        output.writeSummary("Finished: %d pushed, %d failed."
-                            % (done, failed), isError=True)
+        output.writeFinished(done, "pushed", failed=failed)
         return 1
-    text = "Finished: %d repositories pushed." % done
-    if skipped:
-        text += " %d skipped." % skipped
-    output.writeSummary(text)
+    output.writeFinished(done, "pushed", skipped=skipped)
     return 0
 
 

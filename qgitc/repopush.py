@@ -194,7 +194,8 @@ def summarizePushError(output: str, code=None) -> str:
     return summarizeError(output, code)
 
 
-def _pullForPush(unit: PushUnit, isCancelled=None, onOutput=None):
+def _pullForPush(unit: PushUnit, isCancelled=None, onOutput=None,
+                 color=False):
     """Update *unit* before retrying its rejected push.
 
     Returns ``(ok, message)``. A conflict caused by this update is aborted, so
@@ -206,12 +207,13 @@ def _pullForPush(unit: PushUnit, isCancelled=None, onOutput=None):
     code, output = runGitStreaming(
         unit.absolutePath,
         pullArgs(PULL_STRATEGY_REBASE_AUTOSTASH, autostashSupported),
-        isCancelled, onOutput)
+        isCancelled, onOutput, color=color)
     if code != 0:
         message = summarizeError(output, code)
         if operationBefore is None and hasConflictOutput(output):
             operationAfter = inProgressOperation(unit.absolutePath)
-            if abortOperation(unit.absolutePath, operationAfter):
+            if abortOperation(unit.absolutePath, operationAfter,
+                              color=color):
                 message = "%s (%s aborted)" % (message, operationAfter)
         return False, message
 
@@ -225,7 +227,7 @@ def _pullForPush(unit: PushUnit, isCancelled=None, onOutput=None):
 
 
 def pushUnit(unit: PushUnit, autoUpdate=False, isCancelled=None,
-             onOutput=None):
+             onOutput=None, color=False):
     """Push one unit, returning ``(status, message)``.
 
     When the push is rejected because the local branch is behind and
@@ -242,7 +244,7 @@ def pushUnit(unit: PushUnit, autoUpdate=False, isCancelled=None,
         return PUSH_STATUS_DETACHED, "detached HEAD, nothing to push"
 
     code, output = runGitStreaming(
-        unit.absolutePath, pushArgs(), isCancelled, onOutput)
+        unit.absolutePath, pushArgs(), isCancelled, onOutput, color=color)
     if code == 0:
         if isPushUpToDateOutput(output):
             return PUSH_STATUS_UP_TO_DATE, ""
@@ -251,12 +253,13 @@ def pushUnit(unit: PushUnit, autoUpdate=False, isCancelled=None,
     if not autoUpdate or not isPushRejected(output):
         return PUSH_STATUS_FAILED, summarizePushError(output, code)
 
-    updated, message = _pullForPush(unit, isCancelled, onOutput)
+    updated, message = _pullForPush(unit, isCancelled, onOutput,
+                                    color=color)
     if not updated:
         return PUSH_STATUS_FAILED, message
 
     code, output = runGitStreaming(
-        unit.absolutePath, pushArgs(), isCancelled, onOutput)
+        unit.absolutePath, pushArgs(), isCancelled, onOutput, color=color)
     if code != 0:
         return PUSH_STATUS_FAILED, summarizePushError(output, code)
     return PUSH_STATUS_UPDATED_AND_PUSHED, ""

@@ -58,6 +58,15 @@ _CONFLICT_MARKERS = (
     "needs merge",
 )
 
+_ANSI_ESCAPE_PATTERN = re.compile(
+    r"\x1b(?:\[[0-?]*[ -/]*[@-~]|[@-Z\\-_])")
+
+
+def stripAnsi(text: str) -> str:
+    """Remove ANSI escape sequences from terminal output."""
+    return _ANSI_ESCAPE_PATTERN.sub("", text)
+
+
 _ERROR_PREFIXES = ("error:", "fatal:", "remote: error", "CONFLICT")
 
 _MAX_ERROR_LINES = 3
@@ -448,18 +457,23 @@ def supportsPullAutostash() -> bool:
 
 
 def runGitStreaming(repoDir, args, isCancelled=None, onOutput=None,
-                    pumpInterval=0.1):
+                    pumpInterval=0.1, color=False):
     """Run git in *repoDir*, returning ``(exitCode, output)``.
 
     The child is pumped instead of waited on, so output reaches *onOutput*
     while git still runs and *isCancelled* is polled between pumps. Raises
-    :class:`UpdateCancelled` when the caller aborts.
+    :class:`UpdateCancelled` when the caller aborts. With *color*, git is
+    forced to emit its native colors to *onOutput*; the returned output is
+    always plain text so callers can inspect it safely.
     """
     gitBin = GitProcess.GIT_BIN
     if not gitBin:
         return 127, "git executable not found"
 
-    process = StreamingProcess([gitBin] + list(args), cwd=repoDir,
+    command = [gitBin] + list(args)
+    if color:
+        command[1:1] = ["-c", "color.ui=always"]
+    process = StreamingProcess(command, cwd=repoDir,
                                env=gitEnv())
     chunks = []
     try:
@@ -474,7 +488,7 @@ def runGitStreaming(repoDir, args, isCancelled=None, onOutput=None,
             text = stdout.decode("utf-8", "replace") + \
                 stderr.decode("utf-8", "replace")
             if text:
-                chunks.append(text)
+                chunks.append(stripAnsi(text))
                 if onOutput:
                     onOutput(text)
             if done:
@@ -565,11 +579,12 @@ def inProgressOperation(repoDir):
     return None
 
 
-def abortOperation(repoDir, operation) -> bool:
+def abortOperation(repoDir, operation, color=False) -> bool:
     """Abort *operation* in *repoDir*, returning whether that worked."""
     if not operation:
         return False
-    code, output = runGitStreaming(repoDir, [operation, "--abort"])
+    code, output = runGitStreaming(
+        repoDir, [operation, "--abort"], color=color)
     if code != 0:
         logger.warning("failed to abort %s in %s: %s", operation, repoDir,
                        summarizeError(output, code))
@@ -578,7 +593,8 @@ def abortOperation(repoDir, operation) -> bool:
 
 
 def updateUnit(unit: UpdateUnit, strategy: int, isCancelled=None,
-               onOutput=None, autostashSupported=None, pullCommand=None):
+               onOutput=None, autostashSupported=None, pullCommand=None,
+               color=False):
     """Pull one unit, returning ``(status, message)``.
 
     Raises :class:`UpdateCancelled` when the caller aborts. A conflict caused
@@ -587,7 +603,8 @@ def updateUnit(unit: UpdateUnit, strategy: int, isCancelled=None,
 
     *pullCommand* overrides the command built from *strategy*; the command
     line passes its native pull options through it (see
-    :func:`pullCommandArgs`).
+    :func:`pullCommandArgs`). With *color*, git's native colors are sent to
+    *onOutput*.
     """
     upToDate = True
     code, output = 0, ""
@@ -601,12 +618,14 @@ def updateUnit(unit: UpdateUnit, strategy: int, isCancelled=None,
             pullCommand = pullArgs(strategy, autostashSupported)
 
         code, output = runGitStreaming(
-            unit.absolutePath, pullCommand, isCancelled, onOutput)
+            unit.absolutePath, pullCommand, isCancelled, onOutput,
+            color=color)
         if code != 0:
             message = summarizeError(output, code)
             if operationBefore is None and hasConflictOutput(output):
                 operationAfter = inProgressOperation(unit.absolutePath)
-                if abortOperation(unit.absolutePath, operationAfter):
+                if abortOperation(unit.absolutePath, operationAfter,
+                                  color=color):
                     message = "%s (%s aborted)" % (message, operationAfter)
             return UPDATE_STATUS_FAILED, message
         upToDate = isUpToDateOutput(output)
@@ -617,7 +636,7 @@ def updateUnit(unit: UpdateUnit, strategy: int, isCancelled=None,
         code, output = runGitStreaming(
             unit.absolutePath,
             ["submodule", "update", "--init", "--recursive", "--progress"],
-            isCancelled, onOutput)
+            isCancelled, onOutput, color=color)
         if code != 0:
             return UPDATE_STATUS_FAILED, summarizeError(output, code)
 
