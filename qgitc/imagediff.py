@@ -114,7 +114,7 @@ class _ImageTooLarge(Exception):
     pass
 
 
-def _readGitBlob(cwd: str, rev: str) -> Optional[bytes]:
+def _readGitBlob(cwd: str, rev: str, revPath: str) -> Optional[bytes]:
     process = Git.run(["cat-file", "-s", rev], repoDir=cwd)
     data, _ = process.communicate()
     if not data:
@@ -126,10 +126,27 @@ def _readGitBlob(cwd: str, rev: str) -> Optional[bytes]:
     if size > MAX_IMAGE_BYTES:
         raise _ImageTooLarge()
 
+    # The blob may be a pointer instead of the image itself (for example a
+    # Git LFS pointer); ask Git to run the path's filters so we get the same
+    # bytes a checkout would produce.
+    process = Git.run(["cat-file", "--filters", "--path=" + revPath, rev],
+                      repoDir=cwd)
+    data, error = process.communicate()
+    if process.returncode == 0 and data is not None:
+        if len(data) > MAX_IMAGE_BYTES:
+            raise _ImageTooLarge()
+        return data
+
+    # A missing filter driver or an older Git cannot smudge the blob; keep
+    # the raw bytes so the caller still reports the decode failure.
+    logger.warning("Failed to apply filters to %s: %s", rev,
+                   (error or b"").decode("utf-8", errors="replace").strip())
     process = Git.run(["cat-file", "-p", rev], repoDir=cwd)
     data, _ = process.communicate()
     if data is None:
         return None
+    if len(data) > MAX_IMAGE_BYTES:
+        raise _ImageTooLarge()
     return data
 
 
@@ -157,37 +174,44 @@ def _readOldSide(request: ImageRequest) -> Optional[bytes]:
         return None
     if request.sha1 == Git.LUC_SHA1:
         # Unstaged change: compare the index against the work tree.
-        return _readGitBlob(request.cwd, ":" + request.oldRevPath)
+        return _readGitBlob(request.cwd, ":" + request.oldRevPath,
+                            request.oldRevPath)
     if request.sha1 == Git.LCC_SHA1:
         # Staged change: compare HEAD against the index.
         oldRev = Git.headTree(request.cwd)
         if not oldRev or oldRev == Git.EMPTY_TREE:
             return None
-        return _readGitBlob(request.cwd, oldRev + ":" + request.oldRevPath)
+        return _readGitBlob(request.cwd, oldRev + ":" + request.oldRevPath,
+                            request.oldRevPath)
 
     revisionRange = _splitRevisionRange(request.sha1)
     if revisionRange:
         # Revision range (e.g. a branch diff): the old side is its start.
         return _readGitBlob(request.cwd,
-                            revisionRange[0] + ":" + request.oldRevPath)
+                            revisionRange[0] + ":" + request.oldRevPath,
+                            request.oldRevPath)
 
     # A normal commit is compared with its first parent. For a root commit
     # the revision does not resolve and the old side is simply absent.
     return _readGitBlob(request.cwd,
-                        request.sha1 + "^:" + request.oldRevPath)
+                        request.sha1 + "^:" + request.oldRevPath,
+                        request.oldRevPath)
 
 
 def _readNewSide(request: ImageRequest) -> Optional[bytes]:
     if request.sha1 is None or request.sha1 == Git.LUC_SHA1:
         return _readLocalFile(request.localPath)
     if request.sha1 == Git.LCC_SHA1:
-        return _readGitBlob(request.cwd, ":" + request.revPath)
+        return _readGitBlob(request.cwd, ":" + request.revPath,
+                            request.revPath)
     revisionRange = _splitRevisionRange(request.sha1)
     if revisionRange:
         # Revision range (e.g. a branch diff): the new side is its end.
         return _readGitBlob(request.cwd,
-                            revisionRange[1] + ":" + request.revPath)
-    return _readGitBlob(request.cwd, request.sha1 + ":" + request.revPath)
+                            revisionRange[1] + ":" + request.revPath,
+                            request.revPath)
+    return _readGitBlob(request.cwd, request.sha1 + ":" + request.revPath,
+                        request.revPath)
 
 
 def _decodeImage(data: bytes,

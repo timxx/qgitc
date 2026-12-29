@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 
 import os
+import shutil
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QSize, QSizeF, Qt
 from PySide6.QtGui import QColor, QImage, QKeyEvent, QMouseEvent
@@ -249,6 +250,53 @@ class ImageDiffTest(TestBase):
         pair = loadImagePair(self._request(Git.LCC_SHA1))
 
         self.assertEqual(pair.error, "")
+        self.assertEqual(pair.oldImage.pixelColor(0, 0), QColor(255, 0, 0))
+        self.assertEqual(pair.newImage.pixelColor(0, 0), QColor(0, 0, 255))
+
+    def _trackImagesWithLfs(self):
+        if not shutil.which("git-lfs"):
+            self.skipTest("git-lfs is not installed")
+        Git.run(["lfs", "install", "--local"],
+                repoDir=self.gitDir.name).communicate()
+        process = Git.run(["lfs", "track", "*.png"],
+                          repoDir=self.gitDir.name)
+        process.communicate()
+        self.assertEqual(0, process.returncode)
+
+    def test_load_image_pair_for_staged_lfs_tracked_change(self):
+        self._commitImage("image.png", QColor(255, 0, 0), "add image")
+        self._trackImagesWithLfs()
+        error = Git.addFiles(repoDir=self.gitDir.name,
+                             files=[".gitattributes", "image.png"])
+        self.assertIsNone(error)
+        pointer = Git.checkOutput(["cat-file", "-p", ":image.png"],
+                                  repoDir=self.gitDir.name)
+        self.assertTrue(
+            pointer.startswith(b"version https://git-lfs.github.com/spec/v1"))
+
+        pair = loadImagePair(self._request(Git.LCC_SHA1))
+
+        self.assertEqual(pair.error, "")
+        self.assertIsNotNone(pair.oldImage)
+        self.assertIsNotNone(pair.newImage)
+        self.assertEqual(pair.oldImage.pixelColor(0, 0), QColor(255, 0, 0))
+        self.assertEqual(pair.newImage.pixelColor(0, 0), QColor(255, 0, 0))
+
+    def test_load_image_pair_for_committed_lfs_change(self):
+        self._commitImage("image.png", QColor(255, 0, 0), "add image")
+        self._trackImagesWithLfs()
+        error = Git.addFiles(repoDir=self.gitDir.name,
+                             files=[".gitattributes", "image.png"])
+        self.assertIsNone(error)
+        Git.commit("track images with lfs", repoDir=self.gitDir.name)
+        sha1 = self._commitImage("image.png", QColor(0, 0, 255),
+                                 "update lfs image")
+
+        pair = loadImagePair(self._request(sha1))
+
+        self.assertEqual(pair.error, "")
+        self.assertIsNotNone(pair.oldImage)
+        self.assertIsNotNone(pair.newImage)
         self.assertEqual(pair.oldImage.pixelColor(0, 0), QColor(255, 0, 0))
         self.assertEqual(pair.newImage.pixelColor(0, 0), QColor(0, 0, 255))
 
