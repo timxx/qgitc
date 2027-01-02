@@ -239,6 +239,39 @@ class TestLogsFetcherWorkerCleanupDeferred(TestBase):
         thread.quit.assert_called_once()
         delete(fetcher)
 
+    def test_on_fetch_finished_slot_cancels_fetcher(self):
+        """A fetchFinished receiver may cancel the fetcher (or start a new
+        fetch) synchronously; _onFetchFinished must still quit the thread
+        that belonged to this worker instead of touching the now-None
+        _thread (AttributeError: 'NoneType' object has no attribute 'quit')."""
+        from qgitc.logsfetcher import LogsFetcher
+
+        fetcher = LogsFetcher()
+        worker = MagicMock()
+        worker.needReportSlowFetch.return_value = False
+        worker.errorData = b""
+        thread = MagicMock()
+        fetcher._worker = worker
+        fetcher._thread = thread
+        fetcher._pendingWorkers[thread] = worker
+
+        fetched = []
+
+        def onFinished(exitCode):
+            fetched.append(exitCode)
+            fetcher.cancel()
+
+        fetcher.fetchFinished.connect(onFinished)
+
+        with patch.object(LogsFetcher, 'sender', return_value=worker):
+            fetcher._onFetchFinished(0)
+
+        self.assertEqual(fetched, [0])
+        thread.quit.assert_called_once()
+        self.assertIsNone(fetcher._worker)
+        self.assertIsNone(fetcher._thread)
+        delete(fetcher)
+
     def test_cancel_clears_worker_but_not_deleteLater(self):
         """cancel(force=False) clears _worker so fetch() knows a new worker is
         needed, but _pendingWorkers keeps the ref alive and deleteLater is not

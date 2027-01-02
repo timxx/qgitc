@@ -117,13 +117,18 @@ class LogsFetcher(QObject):
         if worker == self._worker:
             report = worker.needReportSlowFetch()
             self._errorData = self._worker.errorData
+            # Capture the thread before emitting: a slot connected to
+            # fetchFinished may synchronously cancel() or start a new fetch,
+            # which clears or replaces _thread (and already quits this one).
+            thread = self._thread
             self.fetchFinished.emit(exitCode)
             # Defer _worker cleanup until thread.finished fires —
             # setting _worker=None here would release the Python
             # reference while the thread is still alive, letting GC
             # destroy the worker's Qt objects (its fetchers own timers)
             # cross-thread.
-            self._thread.quit()
+            if thread is not None and thread is self._thread:
+                thread.quit()
             if report:
                 seconds = int(time.time() - self._beginTime)
                 if seconds > 15:
